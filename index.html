@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta
+      name="description"
+      content="Control de rondines, mantenimiento preventivo y auditoría de infraestructura offline."
+    />
+    <title>CheckIn Águila</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+  </head>
+  <body>
+    <header>
+      <h1>CheckIn Águila</h1>
+      <span id="badge-red" class="badge online">En Línea</span>
+    </header>
+
+    <main>
+      <!-- Vista 1: Selección de ruta e inspector -->
+      <section id="vista-inicio" class="vista">
+        <h2>Iniciar Rondín</h2>
+      </section>
+
+      <!-- Vista 2: Punto de control actual (geocerca, Plan B y checklist) -->
+      <section id="vista-punto" class="vista" hidden>
+        <h2>Punto de Control</h2>
+      </section>
+
+      <!-- Vista 3: Ticket de mantenimiento con evidencia fotográfica -->
+      <section id="vista-ticket" class="vista" hidden>
+        <h2>Ticket de Mantenimiento</h2>
+        <video id="visor-camara" autoplay playsinline muted></video>
+      </section>
+
+      <!-- Vista 4: Bandeja de salida (registros pendientes) -->
+      <section id="vista-outbox" class="vista" hidden>
+        <h2>Bandeja de Salida</h2>
+      </section>
+
+      <!-- Vista 5: Tablero de cumplimiento e incidencias -->
+      <section id="vista-tablero" class="vista" hidden>
+        <h2>Tablero de Supervisión</h2>
+      </section>
+    </main>
+  </body>
+</html>
