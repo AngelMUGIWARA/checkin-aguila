@@ -1,0 +1,20 @@
+[
+  {
+    "idInspector": "INS-001",
+    "nombreCompleto": "Inspector de Seguridad Demo",
+    "rol": "seguridad",
+    "numeroEmpleado": "E-1001"
+  },
+  {
+    "idInspector": "INS-002",
+    "nombreCompleto": "Técnico de Mantenimiento Demo",
+    "rol": "mantenimiento",
+    "numeroEmpleado": "E-1002"
+  },
+  {
+    "idInspector": "INS-003",
+    "nombreCompleto": "Supervisor de Operaciones Demo",
+    "rol": "supervisor",
+    "numeroEmpleado": "E-1003"
+  }
+]
