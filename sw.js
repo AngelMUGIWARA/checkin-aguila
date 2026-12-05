@@ -1,6 +1,8 @@
-// Fragmento A: Identificadores de versión
+// Identificadores de versión
 const CACHE_STATIC_NAME = "checkin-aguila-static-v1";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
+const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
+const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
 
 // Agregar aquí cada archivo nuevo que se enlace en index.html
 // y subir la versión de CACHE_STATIC_NAME (v1 -> v2) en el mismo commit.
@@ -86,6 +88,65 @@ function cacheFirstEvolucionado(request) {
   });
 }
 
+// Función recurrente FIFO
+function limpiarCacheLimitado(nombreCache, maxElementos) {
+  return caches.open(nombreCache).then((cache) => {
+    return cache.keys().then((keys) => {
+      if (keys.length > maxElementos) {
+        return cache
+          .delete(keys[0])
+          .then(() => limpiarCacheLimitado(nombreCache, maxElementos));
+      }
+    });
+  });
+}
+
+// Network First con inyección, tamaño limitado y contingencia TTL
+function networkFirstEvolucionado(request) {
+  return fetch(request)
+    .then((respuestaRed) => {
+      if (respuestaRed.status === 200) {
+        // Transformar la respuesta inyectando el timestamp
+        return crearRespuestaConTimestamp(respuestaRed).then(
+          (respuestaConTimestamp) => {
+            return caches.open(CACHE_DYNAMIC_NAME).then((cache) => {
+              cache.put(request, respuestaConTimestamp.clone());
+              // Aplicar restricción de tamaño en la caché dinámica
+              limpiarCacheLimitado(CACHE_DYNAMIC_NAME, DYNAMIC_LIMIT);
+              return respuestaConTimestamp;
+            });
+          },
+        );
+      }
+      return respuestaRed;
+    })
+    .catch(() => {
+      console.warn(
+        "[SW] Falla de red. Verificando respaldo en caché con TTL inyectado...",
+      );
+
+      return caches.match(request).then((respuestaCache) => {
+        // Validar existencia Y frescura del timestamp inyectado
+        if (
+          respuestaCache &&
+          esRespuestaFresca(respuestaCache, TTL_MAX_SECONDS)
+        ) {
+          return respuestaCache;
+        }
+
+        // Fallback si no hay red y los datos cacheados expiraron
+        return new Response(
+          JSON.stringify({
+            error: true,
+            mensaje:
+              "La conexión falló y los datos locales han expirado o no existen.",
+          }),
+          { headers: { "Content-Type": "application/json" } },
+        );
+      });
+    });
+}
+
 // Instalación: precachea el App Shell
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -96,7 +157,7 @@ self.addEventListener("install", (event) => {
 
 // Limpieza de contenedores obsoletos
 self.addEventListener("activate", (event) => {
-  const listaBlanca = [CACHE_STATIC_NAME];
+  const listaBlanca = [CACHE_STATIC_NAME, CACHE_DYNAMIC_NAME];
 
   event.waitUntil(
     caches
@@ -124,6 +185,12 @@ self.addEventListener("fetch", (event) => {
   // Catálogos (rutas, puntos, inspectores) -> Cache First con TTL
   if (url.origin === location.origin && url.pathname.includes("/data/")) {
     event.respondWith(cacheFirstEvolucionado(event.request));
+    return;
+  }
+
+  // API simulada (historial y tablero de tickets) -> Network First con FIFO
+  if (url.hostname.includes("jsonplaceholder.typicode.com")) {
+    event.respondWith(networkFirstEvolucionado(event.request));
     return;
   }
 
