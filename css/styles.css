@@ -1,0 +1,373 @@
+/*  Variables  */
+:root {
+  /* Superficies */
+  --color-fondo: #0b1120;
+  --color-superficie: #111a2e;
+  --color-superficie-alta: #1e293b;
+  --color-borde: #1e293b;
+  --color-borde-fuerte: #334155;
+
+  /* Texto */
+  --color-texto: #e2e8f0;
+  --color-texto-secundario: #94a3b8;
+  --color-texto-tenue: #64748b;
+
+  /* Acción (dorado del ícono) */
+  --color-accion: #fbbf24;
+  --color-accion-hover: #f59e0b;
+  --color-texto-sobre-accion: #0b1120;
+
+  /* Estados */
+  --color-ok-fondo: #064e3b;
+  --color-ok-texto: #6ee7b7;
+  --color-falla-fondo: #7f1d1d;
+  --color-falla-texto: #fca5a5;
+  --color-alerta-fondo: #78350f;
+  --color-alerta-texto: #fcd34d;
+
+  /* Tipografía (fuentes del sistema: funcionan offline) */
+  --fuente-base: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fuente-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Espaciado y formas */
+  --espacio-xs: 0.25rem;
+  --espacio-sm: 0.5rem;
+  --espacio-md: 1rem;
+  --espacio-lg: 1.5rem;
+  --radio-sm: 10px;
+  --radio-md: 16px;
+  --radio-pildora: 999px;
+  --alto-tactil: 48px; /* objetivo táctil mínimo, usable con guantes */
+}
+
+/*  Reset  */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  min-height: 100vh;
+  font-family: var(--fuente-base);
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--color-texto);
+  background: var(--color-fondo);
+  -webkit-font-smoothing: antialiased;
+}
+
+img,
+video {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* El atributo hidden siempre gana sobre cualquier display */
+[hidden] {
+  display: none !important;
+}
+
+/*  Encabezado (App Shell)  */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-md);
+  background: var(--color-fondo);
+  border-bottom: 1px solid var(--color-borde);
+}
+
+header h1 {
+  flex: 1;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+#btn-instalar {
+  min-height: 36px;
+  padding: 0 var(--espacio-md);
+  border: none;
+  border-radius: var(--radio-pildora);
+  background: var(--color-accion);
+  color: var(--color-texto-sobre-accion);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/*  Contenedor y vistas  */
+main {
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--espacio-md);
+}
+
+.vista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-md);
+}
+
+.vista h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* Etiqueta pequeña sobre un título (ej. "RUTA R-01") */
+.etiqueta {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accion);
+}
+
+.texto-secundario {
+  font-size: 0.8125rem;
+  color: var(--color-texto-secundario);
+}
+
+/* Datos de bitácora: folios, códigos de zona, horas, coordenadas */
+.dato-mono {
+  font-family: var(--fuente-mono);
+  font-size: 0.75rem;
+  color: var(--color-texto-secundario);
+}
+
+/*  Tarjetas  */
+.tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-md);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+}
+
+.tarjeta h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/*  Botones  */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-sm);
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: 0 var(--espacio-md);
+  border-radius: 14px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.btn-primario {
+  border: none;
+  background: var(--color-accion);
+  color: var(--color-texto-sobre-accion);
+}
+
+.btn-primario:hover {
+  background: var(--color-accion-hover);
+}
+
+.btn-secundario {
+  border: 1px solid var(--color-borde-fuerte);
+  background: transparent;
+  color: var(--color-texto);
+}
+
+.btn-secundario:hover {
+  background: var(--color-superficie-alta);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--color-accion);
+  outline-offset: 2px;
+}
+
+/*  Formularios  */
+label {
+  display: block;
+  margin-bottom: var(--espacio-xs);
+  font-size: 0.8125rem;
+  color: var(--color-texto-secundario);
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: var(--alto-tactil);
+  padding: var(--espacio-sm) var(--espacio-md);
+  background: var(--color-fondo);
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-sm);
+}
+
+textarea {
+  min-height: 96px;
+  resize: vertical;
+}
+
+/*  Opciones del checklist (OK / Falla / No Aplica)  */
+.opciones {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--espacio-sm);
+}
+
+.opcion {
+  min-height: var(--alto-tactil);
+  border: 1px solid var(--color-borde-fuerte);
+  border-radius: var(--radio-sm);
+  background: transparent;
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.opcion.ok {
+  background: var(--color-ok-fondo);
+  border-color: var(--color-ok-fondo);
+  color: var(--color-ok-texto);
+}
+
+.opcion.falla {
+  background: var(--color-falla-fondo);
+  border-color: var(--color-falla-fondo);
+  color: var(--color-falla-texto);
+}
+
+.opcion.no-aplica {
+  background: var(--color-superficie-alta);
+  border-color: var(--color-superficie-alta);
+  color: var(--color-texto);
+}
+
+/*  Insignias de estado  */
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.65rem;
+  border-radius: var(--radio-pildora);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge.online,
+.badge.sincronizado,
+.badge.baja {
+  background: var(--color-ok-fondo);
+  color: var(--color-ok-texto);
+}
+
+.badge.offline,
+.badge.critica {
+  background: var(--color-falla-fondo);
+  color: var(--color-falla-texto);
+}
+
+.badge.pendiente,
+.badge.escalado,
+.badge.media {
+  background: var(--color-alerta-fondo);
+  color: var(--color-alerta-texto);
+}
+
+/*  Avisos (guía iOS, Pre-Permiso de sensores)  */
+.aviso {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-md);
+  border: 1px solid var(--color-accion);
+  border-radius: var(--radio-md);
+  background: var(--color-superficie);
+  font-size: 0.9375rem;
+}
+
+.aviso ol {
+  padding-left: 1.25rem;
+  color: var(--color-texto-secundario);
+}
+
+.aviso button {
+  align-self: flex-end;
+  min-height: 40px;
+  padding: 0 var(--espacio-md);
+  border: none;
+  border-radius: var(--radio-pildora);
+  background: var(--color-accion);
+  color: var(--color-texto-sobre-accion);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/*  Progreso de la ruta  */
+.progreso-ruta {
+  display: flex;
+  gap: 6px;
+}
+
+.progreso-ruta span {
+  flex: 1;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--color-borde-fuerte);
+}
+
+.progreso-ruta span.completado {
+  background: var(--color-accion);
+}
+
+/* Visor de cámara */
+#visor-camara {
+  width: 100%;
+  border-radius: var(--radio-md);
+  background: #000;
+}
+
+/* Pantallas grandes (tablet / escritorio) */
+@media (min-width: 768px) {
+  header {
+    padding: var(--espacio-md) var(--espacio-lg);
+  }
+
+  main {
+    max-width: 640px;
+    padding: var(--espacio-lg);
+  }
+}
+
+/* Estilos propios de cada vista  */
