@@ -25,6 +25,24 @@ document.getElementById("btn-instalar").addEventListener("click", () => {
   });
 });
 
+// Guía de instalación manual (Feature Detection)
+const soportaPromptInstalacion = "onbeforeinstallprompt" in window;
+
+function estaInstaladaComoApp() {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    navigator.standalone === true
+  );
+}
+
+if (!soportaPromptInstalacion && !estaInstaladaComoApp()) {
+  document.getElementById("guia-ios").hidden = false;
+}
+
+document.getElementById("btn-cerrar-guia-ios").addEventListener("click", () => {
+  document.getElementById("guia-ios").hidden = true;
+});
+
 // Registro del Service Worker
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
