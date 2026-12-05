@@ -1,3 +1,30 @@
+let eventoInstalacionDiferido = null;
+
+// Captura del evento de instalación (Android / Chrome)
+window.addEventListener("beforeinstallprompt", (event) => {
+  // Evita que el mini-banner automático aparezca antes de tiempo
+  event.preventDefault();
+  eventoInstalacionDiferido = event;
+
+  // Muestra el botón personalizado de instalación en la UI
+  const btnInstalar = document.getElementById("btn-instalar");
+  btnInstalar.hidden = false;
+});
+
+// Botón de instalación
+document.getElementById("btn-instalar").addEventListener("click", () => {
+  if (!eventoInstalacionDiferido) return;
+
+  eventoInstalacionDiferido.prompt();
+
+  eventoInstalacionDiferido.userChoice.then((resultado) => {
+    if (resultado.outcome === "accepted") {
+      document.getElementById("btn-instalar").hidden = true;
+    }
+    eventoInstalacionDiferido = null;
+  });
+});
+
 // Registro del Service Worker
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
