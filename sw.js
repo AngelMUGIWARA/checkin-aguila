@@ -3,7 +3,7 @@ importScripts("./js/db-helper.js");
 // Integrante 3: fin
 
 // Identificadores de versión
-const CACHE_STATIC_NAME = "checkin-aguila-static-v5";
+const CACHE_STATIC_NAME = "checkin-aguila-static-v6";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
 const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
 const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
@@ -18,6 +18,9 @@ const APP_SHELL = [
   "./js/db-helper.js",
   "./js/geo-helper.js",
   "./js/camera-helper.js",
+  // Integrante 4: inicio — motor de geocercas
+  "./js/geocerca-helper.js",
+  // Integrante 4: fin
   "./js/app.js",
   "./js/sync-ui.js",
   "./icons/icon-192.png",
