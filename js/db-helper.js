@@ -291,6 +291,360 @@ function esErrorConstraint(error) {
   return !!error && error.name === "ConstraintError";
 }
 
+function esTextoNoVacio(valor) {
+  return typeof valor === "string" && valor.trim() !== "";
+}
+
+function validarIdCatalogoConsulta(id, keyPath, nombreEntidad) {
+  if (!esTextoNoVacio(id)) {
+    throw crearErrorOperacion(
+      'El identificador "' +
+        keyPath +
+        '" de ' +
+        nombreEntidad +
+        " es obligatorio para la consulta y debe ser una cadena no vacía.",
+    );
+  }
+}
+
+function prepararRuta(registro) {
+  if (!esObjetoPlano(registro)) {
+    throw crearErrorOperacion("La ruta debe ser un objeto plano válido.");
+  }
+
+  if (!esTextoNoVacio(registro.idRuta)) {
+    throw crearErrorOperacion(
+      'El identificador "idRuta" de la ruta es obligatorio y debe ser una cadena no vacía.',
+    );
+  }
+
+  if (!esTextoNoVacio(registro.nombreRuta)) {
+    throw crearErrorOperacion(
+      'El campo "nombreRuta" de la ruta es obligatorio y debe ser una cadena no vacía.',
+    );
+  }
+
+  if (!Array.isArray(registro.puntosOrdenados)) {
+    throw crearErrorOperacion(
+      'El campo "puntosOrdenados" de la ruta debe ser un arreglo.',
+    );
+  }
+
+  const copia = {};
+  Object.keys(registro).forEach(function (clave) {
+    copia[clave] = registro[clave];
+  });
+
+  return copia;
+}
+
+function prepararPunto(registro) {
+  if (!esObjetoPlano(registro)) {
+    throw crearErrorOperacion(
+      "El punto de control debe ser un objeto plano válido.",
+    );
+  }
+
+  if (!esTextoNoVacio(registro.idPunto)) {
+    throw crearErrorOperacion(
+      'El identificador "idPunto" del punto de control es obligatorio y debe ser una cadena no vacía.',
+    );
+  }
+
+  if (!esTextoNoVacio(registro.nombrePunto)) {
+    throw crearErrorOperacion(
+      'El campo "nombrePunto" del punto de control es obligatorio y debe ser una cadena no vacía.',
+    );
+  }
+
+  if (!esTextoNoVacio(registro.codigoZona)) {
+    throw crearErrorOperacion(
+      'El campo "codigoZona" del punto de control es obligatorio y debe ser una cadena no vacía.',
+    );
+  }
+
+  if (!Array.isArray(registro.checklistItems)) {
+    throw crearErrorOperacion(
+      'El campo "checklistItems" del punto de control debe ser un arreglo.',
+    );
+  }
+
+  const copia = {};
+  Object.keys(registro).forEach(function (clave) {
+    copia[clave] = registro[clave];
+  });
+
+  return copia;
+}
+
+function guardarRegistroCatalogo(storeName, keyPath, registro, nombreEntidad, prepararFn) {
+  return abrirDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      let registroPreparado;
+      let tx;
+      let store;
+      let request;
+      let terminado = false;
+
+      function rechazarUnaVez(error) {
+        if (terminado) {
+          return;
+        }
+        terminado = true;
+        reject(error);
+      }
+
+      try {
+        registroPreparado = prepararFn(registro);
+      } catch (error) {
+        cerrarDB(db);
+        reject(error);
+        return;
+      }
+
+      try {
+        tx = db.transaction(storeName, "readwrite");
+
+        tx.oncomplete = function () {
+          if (terminado) {
+            return;
+          }
+          terminado = true;
+          resolve(registroPreparado);
+        };
+
+        tx.onerror = function () {
+          rechazarUnaVez(
+            tx.error ||
+              crearErrorOperacion(
+                "Error de transacción al guardar " + nombreEntidad + " en " + storeName + ".",
+              ),
+          );
+        };
+
+        tx.onabort = function () {
+          rechazarUnaVez(
+            tx.error ||
+              crearErrorOperacion(
+                "La transacción para guardar " + nombreEntidad + " en " + storeName + " fue abortada.",
+              ),
+          );
+        };
+
+        store = tx.objectStore(storeName);
+        request = store.put(registroPreparado);
+
+        request.onerror = function () {
+          rechazarUnaVez(
+            request.error ||
+              crearErrorOperacion(
+                "Error al guardar " +
+                  nombreEntidad +
+                  ' con ' +
+                  keyPath +
+                  ' "' +
+                  registroPreparado[keyPath] +
+                  '" en ' +
+                  storeName +
+                  ".",
+              ),
+          );
+        };
+      } catch (error) {
+        rechazarUnaVez(error);
+      }
+    }).finally(function () {
+      cerrarDB(db);
+    });
+  });
+}
+
+function guardarRegistrosCatalogo(storeName, keyPath, registros, nombreEntidadPlural, prepararFn) {
+  return abrirDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      let registrosPreparados;
+      let tx;
+      let store;
+      let terminado = false;
+      let idsVistos = {};
+
+      function rechazarUnaVez(error) {
+        if (terminado) {
+          return;
+        }
+        terminado = true;
+        reject(error);
+      }
+
+      try {
+        if (!Array.isArray(registros)) {
+          throw crearErrorOperacion(
+            "La lista de " + nombreEntidadPlural + " debe ser un arreglo.",
+          );
+        }
+
+        registrosPreparados = registros.map(function (registro, indice) {
+          const preparado = prepararFn(registro);
+          const id = preparado[keyPath];
+
+          if (Object.prototype.hasOwnProperty.call(idsVistos, id)) {
+            throw crearErrorOperacion(
+              "Identificador duplicado en lote para " +
+                nombreEntidadPlural +
+                ': "' +
+                id +
+                '" (índice ' +
+                indice +
+                ").",
+            );
+          }
+
+          idsVistos[id] = true;
+          return preparado;
+        });
+      } catch (error) {
+        cerrarDB(db);
+        reject(error);
+        return;
+      }
+
+      try {
+        tx = db.transaction(storeName, "readwrite");
+
+        tx.oncomplete = function () {
+          if (terminado) {
+            return;
+          }
+          terminado = true;
+          resolve(registrosPreparados);
+        };
+
+        tx.onerror = function () {
+          rechazarUnaVez(
+            tx.error ||
+              crearErrorOperacion(
+                "Error de transacción al guardar " + nombreEntidadPlural + " en " + storeName + ".",
+              ),
+          );
+        };
+
+        tx.onabort = function () {
+          rechazarUnaVez(
+            tx.error ||
+              crearErrorOperacion(
+                "La transacción para guardar " + nombreEntidadPlural + " en " + storeName + " fue abortada.",
+              ),
+          );
+        };
+
+        store = tx.objectStore(storeName);
+
+        registrosPreparados.forEach(function (registroPreparado) {
+          const request = store.put(registroPreparado);
+
+          request.onerror = function () {
+            rechazarUnaVez(
+              request.error ||
+                crearErrorOperacion(
+                  "Error al guardar " +
+                    nombreEntidadPlural +
+                    ' (ID "' +
+                    registroPreparado[keyPath] +
+                    '") en ' +
+                    storeName +
+                    ".",
+                ),
+            );
+          };
+        });
+
+        // Si el arreglo está vacío, no se disparan errores de request; la transacción
+        // se completa y se resuelve en tx.oncomplete.
+      } catch (error) {
+        rechazarUnaVez(error);
+      }
+    }).finally(function () {
+      cerrarDB(db);
+    });
+  });
+}
+
+function obtenerRegistroCatalogoPorId(storeName, keyPath, id, nombreEntidad) {
+  return abrirDB().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      let tx;
+      let store;
+      let request;
+      let resultado = null;
+
+      try {
+        validarIdCatalogoConsulta(id, keyPath, nombreEntidad);
+      } catch (error) {
+        cerrarDB(db);
+        reject(error);
+        return;
+      }
+
+      try {
+        tx = db.transaction(storeName, "readonly");
+        store = tx.objectStore(storeName);
+        request = store.get(id);
+
+        request.onsuccess = function () {
+          resultado = request.result || null;
+        };
+
+        request.onerror = function () {
+          reject(
+            request.error ||
+              crearErrorOperacion(
+                "Error al consultar " +
+                  nombreEntidad +
+                  ' con ' +
+                  keyPath +
+                  ' "' +
+                  id +
+                  '" en ' +
+                  storeName +
+                  ".",
+              ),
+          );
+        };
+
+        tx.oncomplete = function () {
+          resolve(resultado);
+        };
+
+        tx.onerror = function () {
+          reject(
+            tx.error ||
+              crearErrorOperacion(
+                "Error de transacción al consultar " + nombreEntidad + " en " + storeName + ".",
+              ),
+          );
+        };
+
+        tx.onabort = function () {
+          reject(
+            tx.error ||
+              crearErrorOperacion(
+                "La transacción de consulta de " + nombreEntidad + " en " + storeName + " fue abortada.",
+              ),
+          );
+        };
+      } catch (error) {
+        reject(error);
+      }
+    }).finally(function () {
+      cerrarDB(db);
+    });
+  });
+}
+
+function listarRegistrosCatalogo(storeName, nombreEntidadPlural) {
+  return listarRegistros(storeName, nombreEntidadPlural);
+}
+
 function agregarRegistro(storeName, keyPath, registro, nombreEntidad) {
   return abrirDB().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -801,6 +1155,73 @@ function actualizarEstadoRegistro(storeName, keyPath, folio, nuevoEstado, nombre
       cerrarDB(db);
     });
   });
+}
+
+// API pública - catálogos (rutas / puntos de control)
+function guardarRuta(registro) {
+  return guardarRegistroCatalogo(
+    STORE_RUTAS_CONTROL,
+    "idRuta",
+    registro,
+    "ruta",
+    prepararRuta,
+  );
+}
+
+function guardarRutas(registros) {
+  return guardarRegistrosCatalogo(
+    STORE_RUTAS_CONTROL,
+    "idRuta",
+    registros,
+    "rutas",
+    prepararRuta,
+  );
+}
+
+function obtenerRutaPorId(idRuta) {
+  return obtenerRegistroCatalogoPorId(
+    STORE_RUTAS_CONTROL,
+    "idRuta",
+    idRuta,
+    "ruta",
+  );
+}
+
+function listarRutas() {
+  return listarRegistrosCatalogo(STORE_RUTAS_CONTROL, "rutas");
+}
+
+function guardarPunto(registro) {
+  return guardarRegistroCatalogo(
+    STORE_CHECKLISTS_ZONA,
+    "idPunto",
+    registro,
+    "punto de control",
+    prepararPunto,
+  );
+}
+
+function guardarPuntos(registros) {
+  return guardarRegistrosCatalogo(
+    STORE_CHECKLISTS_ZONA,
+    "idPunto",
+    registros,
+    "puntos de control",
+    prepararPunto,
+  );
+}
+
+function obtenerPuntoPorId(idPunto) {
+  return obtenerRegistroCatalogoPorId(
+    STORE_CHECKLISTS_ZONA,
+    "idPunto",
+    idPunto,
+    "punto de control",
+  );
+}
+
+function listarPuntos() {
+  return listarRegistrosCatalogo(STORE_CHECKLISTS_ZONA, "puntos de control");
 }
 
 // API pública - outbox_rondines
