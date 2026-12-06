@@ -74,6 +74,19 @@
       <section id="vista-punto" class="vista" hidden>
         <h2>Punto de Control</h2>
 
+        <!-- Integrante 4: inicio — sesión del rondín -->
+        <div id="sesion-panel" class="tarjeta" hidden>
+          <span class="etiqueta" id="sesion-ruta">SIN SESIÓN</span>
+          <h3 id="sesion-titulo">No hay un rondín en curso</h3>
+          <p id="sesion-detalle" class="texto-secundario"></p>
+          <div id="sesion-progreso" class="progreso-ruta" aria-hidden="true"></div>
+          <p id="sesion-aviso" class="dato-mono"></p>
+          <button id="btn-descartar-sesion" class="btn btn-secundario" type="button" hidden>
+            Descartar sesión
+          </button>
+        </div>
+        <!-- Integrante 4: fin — sesión del rondín -->
+
         <!-- Integrante 3: inicio — validación GPS con Pre-Permiso -->
         <div id="gps-aviso-permiso" class="aviso" hidden>
           <p class="etiqueta">Permiso de ubicación</p>
@@ -133,6 +146,14 @@
           <button id="btn-sincronizar-ahora" class="btn btn-primario" type="button">Sincronizar ahora</button>
         </div>
         <!-- Integrante 3: fin — estado de sincronización -->
+
+        <!-- Integrante 4: inicio — registros locales del outbox -->
+        <div class="tarjeta">
+          <span class="etiqueta">Registros locales</span>
+          <p id="outbox-vacio" class="texto-secundario">Sin registros todavía.</p>
+          <ul id="outbox-lista" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — registros locales del outbox -->
       </section>
 
       <!-- Vista 5: Tablero de cumplimiento e incidencias -->
@@ -150,6 +171,9 @@
     <script src="./js/sync-ui.js"></script>
     <!-- Integrante 4: inicio — catálogos y navegación -->
     <script src="./js/app-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — motor de sesión y bitácora -->
+    <script src="./js/rondin-engine.js"></script>
     <!-- Integrante 4: fin -->
   </body>
 </html>
