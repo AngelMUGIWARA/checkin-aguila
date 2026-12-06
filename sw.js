@@ -3,7 +3,7 @@ importScripts("./js/db-helper.js");
 // Integrante 3: fin
 
 // Identificadores de versión
-const CACHE_STATIC_NAME = "checkin-aguila-static-v7";
+const CACHE_STATIC_NAME = "checkin-aguila-static-v8";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
 const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
 const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
@@ -25,6 +25,7 @@ const APP_SHELL = [
   "./js/sync-ui.js",
   // Integrante 4: inicio — navegación y catálogos
   "./js/app-ui.js",
+  "./js/rondin-engine.js",
   // Integrante 4: fin
   "./icons/icon-192.png",
   "./icons/icon-512.png",
