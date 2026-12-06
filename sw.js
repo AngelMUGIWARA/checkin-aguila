@@ -1,5 +1,9 @@
+// Integrante 3: inicio — reutiliza el wrapper de IndexedDB de I2.
+importScripts("./js/db-helper.js");
+// Integrante 3: fin
+
 // Identificadores de versión
-const CACHE_STATIC_NAME = "checkin-aguila-static-v4";
+const CACHE_STATIC_NAME = "checkin-aguila-static-v5";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
 const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
 const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
@@ -15,6 +19,7 @@ const APP_SHELL = [
   "./js/geo-helper.js",
   "./js/camera-helper.js",
   "./js/app.js",
+  "./js/sync-ui.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
@@ -204,3 +209,201 @@ self.addEventListener("fetch", (event) => {
     }),
   );
 });
+
+// Integrante 3: inicio — sincronización en segundo plano y postMessage.
+// No se redeclaran DB_NOMBRE, DB_VERSION ni los stores: los aporta db-helper.js.
+const API_SYNC_URL = "https://jsonplaceholder.typicode.com/posts";
+const SYNC_TAG = "sync-outbox";
+const STORES_SYNC = [STORE_OUTBOX_RONDINES, STORE_ORDENES_MANTENIMIENTO];
+
+let syncEnCurso = null;
+
+function configurarStore(nombreStore) {
+  if (nombreStore === STORE_ORDENES_MANTENIMIENTO) {
+    return {
+      nombre: nombreStore,
+      clave: "folioTicket",
+      listarPendientes: listarTicketsPorEstado,
+      marcarSincronizado: actualizarEstadoTicket,
+    };
+  }
+
+  return {
+    nombre: nombreStore,
+    clave: "folioRondin",
+    listarPendientes: listarRondinesPorEstado,
+    marcarSincronizado: actualizarEstadoRondin,
+  };
+}
+
+function notificarClientes(mensaje) {
+  return self.clients
+    .matchAll({ type: "window", includeUncontrolled: true })
+    .then(function (clientes) {
+      clientes.forEach(function (cliente) {
+        cliente.postMessage(mensaje);
+      });
+    });
+}
+
+function contarPendientes() {
+  return Promise.all([
+    listarRondinesPorEstado(ESTADO_PENDIENTE),
+    listarTicketsPorEstado(ESTADO_PENDIENTE),
+  ])
+    .then(function (listas) {
+      return listas[0].length + listas[1].length;
+    })
+    .catch(function (error) {
+      console.error("[SW-Sync] No fue posible contar pendientes:", error);
+      return 0;
+    });
+}
+
+function sincronizarStore(nombreStore) {
+  const config = configurarStore(nombreStore);
+  let enviados = 0;
+  const fallidos = [];
+
+  return config
+    .listarPendientes(ESTADO_PENDIENTE)
+    .then(function (registros) {
+      // Envío secuencial para respetar el orden de la cola.
+      const secuencia = registros.reduce(function (cadena, registro) {
+        return cadena.then(function () {
+          const folio = registro[config.clave];
+          const cuerpo = {
+            title: nombreStore + ":" + folio,
+            body: JSON.stringify({
+              tipo: nombreStore,
+              folio: folio,
+              registro: registro,
+            }),
+            tipo: nombreStore,
+            folio: folio,
+            registro: registro,
+          };
+
+          return fetch(API_SYNC_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(cuerpo),
+          })
+            .then(function (respuesta) {
+              if (!respuesta.ok) {
+                throw new Error("Respuesta HTTP " + respuesta.status);
+              }
+              return config.marcarSincronizado(folio, ESTADO_SINCRONIZADO);
+            })
+            .then(function () {
+              enviados++;
+            })
+            .catch(function (error) {
+              fallidos.push({
+                folio: folio,
+                mensaje: (error && error.message) || "Error desconocido",
+              });
+            });
+        });
+      }, Promise.resolve());
+
+      return secuencia;
+    })
+    .then(function () {
+      return { store: nombreStore, enviados: enviados, fallidos: fallidos };
+    });
+}
+
+function sincronizarOutbox() {
+  if (syncEnCurso) {
+    return syncEnCurso;
+  }
+
+  syncEnCurso = notificarClientes({
+    tipo: "SYNC_INICIADO",
+    timestamp: Date.now(),
+  })
+    .then(function () {
+      return Promise.all(STORES_SYNC.map(sincronizarStore));
+    })
+    .then(function (resultados) {
+      const fallidos = resultados.reduce(function (acumulado, resultado) {
+        return acumulado.concat(resultado.fallidos);
+      }, []);
+
+      if (fallidos.length > 0) {
+        const error = new Error(
+          "No se pudieron sincronizar " + fallidos.length + " registro(s).",
+        );
+        error.detalle = fallidos;
+        throw error;
+      }
+
+      return contarPendientes().then(function (pendientes) {
+        return notificarClientes({
+          tipo: "SYNC_COMPLETADO",
+          resultados: resultados,
+          pendientes: pendientes,
+          timestamp: Date.now(),
+        });
+      });
+    })
+    .catch(function (error) {
+      return contarPendientes().then(function (pendientes) {
+        return notificarClientes({
+          tipo: "SYNC_ERROR",
+          mensaje: (error && error.message) || "Fallo de sincronización.",
+          detalle: (error && error.detalle) || [],
+          pendientes: pendientes,
+          timestamp: Date.now(),
+        }).then(function () {
+          // Se relanza para que el navegador reintente el evento sync.
+          throw error;
+        });
+      });
+    })
+    .then(
+      function (resultado) {
+        syncEnCurso = null;
+        return resultado;
+      },
+      function (error) {
+        syncEnCurso = null;
+        throw error;
+      },
+    );
+
+  return syncEnCurso;
+}
+
+self.addEventListener("sync", function (evento) {
+  if (evento.tag === SYNC_TAG) {
+    evento.waitUntil(sincronizarOutbox());
+  }
+});
+
+self.addEventListener("message", function (evento) {
+  const datos = evento.data || {};
+
+  if (datos.tipo === "SOLICITAR_SYNC") {
+    evento.waitUntil(
+      sincronizarOutbox().catch(function (error) {
+        console.error("[SW-Sync] Falla en sincronización manual:", error);
+      }),
+    );
+    return;
+  }
+
+  if (datos.tipo === "CONSULTAR_ESTADO") {
+    evento.waitUntil(
+      contarPendientes().then(function (pendientes) {
+        return notificarClientes({
+          tipo: "SYNC_ESTADO",
+          pendientes: pendientes,
+          timestamp: Date.now(),
+        });
+      }),
+    );
+  }
+});
+// Integrante 3: fin — sincronización en segundo plano y postMessage.
