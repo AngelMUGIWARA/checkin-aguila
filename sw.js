@@ -1,5 +1,5 @@
 // Identificadores de versión
-const CACHE_STATIC_NAME = "checkin-aguila-static-v3";
+const CACHE_STATIC_NAME = "checkin-aguila-static-v4";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
 const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
 const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./css/styles.css",
   "./js/db-helper.js",
   "./js/geo-helper.js",
+  "./js/camera-helper.js",
   "./js/app.js",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
