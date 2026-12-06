@@ -3,7 +3,7 @@ importScripts("./js/db-helper.js");
 // Integrante 3: fin
 
 // Identificadores de versión
-const CACHE_STATIC_NAME = "checkin-aguila-static-v6";
+const CACHE_STATIC_NAME = "checkin-aguila-static-v7";
 const TTL_MAX_SECONDS = 24 * 60 * 60; // 24 h para rutas, puntos y checklists
 const CACHE_DYNAMIC_NAME = "checkin-aguila-dynamic-v1";
 const DYNAMIC_LIMIT = 30; // Máximo de registros del tablero en caché dinámica
@@ -23,9 +23,17 @@ const APP_SHELL = [
   // Integrante 4: fin
   "./js/app.js",
   "./js/sync-ui.js",
+  // Integrante 4: inicio — navegación y catálogos
+  "./js/app-ui.js",
+  // Integrante 4: fin
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./icons/apple-touch-icon.png",
+  // Integrante 4: inicio — catálogos precargados (primer arranque en modo avión)
+  "./data/rutas.json",
+  "./data/puntos.json",
+  "./data/inspectores.json",
+  // Integrante 4: fin
 ];
 
 // Inyector de cabecera personalizada
@@ -205,12 +213,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Integrante 4: inicio — el repositorio no trae archivo .ico. Se responde
+  // con el icono precacheado para no generar 404 ni promesas rechazadas.
+  if (url.pathname.endsWith("/favicon.ico")) {
+    event.respondWith(
+      caches.match("./icons/icon-192.png").then((icono) => {
+        return icono || new Response(null, { status: 404 });
+      }),
+    );
+    return;
+  }
+  // Integrante 4: fin — favicon
+
   // App Shell -> Cache First (precacheado en el install, sin TTL)
+  // Integrante 4: inicio — si falla la red y no hay copia, se responde con
+  // 404 en vez de rechazar la promesa (evita "Uncaught (in promise)").
   event.respondWith(
     caches.match(event.request).then((respuestaCache) => {
-      return respuestaCache || fetch(event.request);
+      if (respuestaCache) return respuestaCache;
+      return fetch(event.request).catch(() => new Response(null, { status: 404 }));
     }),
   );
+  // Integrante 4: fin — tolerancia de la rama por defecto
 });
 
 // Integrante 3: inicio — sincronización en segundo plano y postMessage.
