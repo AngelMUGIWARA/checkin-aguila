@@ -372,6 +372,65 @@ textarea {
 
 /* Estilos propios de cada vista  */
 
+/* Integrante 4: inicio — navegación entre las 5 vistas */
+.nav-vistas {
+  display: flex;
+  gap: 6px;
+  margin-bottom: var(--espacio-md);
+  padding: 4px;
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+}
+
+.nav-vistas button {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--alto-tactil);
+  padding: 0 2px;
+  border: none;
+  border-radius: var(--radio-sm);
+  background: transparent;
+  color: var(--color-texto-secundario);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.nav-vistas button:hover {
+  background: var(--color-superficie-alta);
+  color: var(--color-texto);
+}
+
+.nav-vistas button[aria-current="true"] {
+  background: var(--color-accion);
+  color: var(--color-texto-sobre-accion);
+}
+
+.nav-vistas button[aria-current="true"]:hover {
+  background: var(--color-accion-hover);
+  color: var(--color-texto-sobre-accion);
+}
+
+/* Lista ordenada de puntos de la ruta seleccionada */
+.lista-puntos {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--color-texto-secundario);
+  font-size: 0.8125rem;
+}
+
+.lista-puntos li {
+  margin-bottom: 2px;
+}
+
+.lista-puntos li.punto-sin-datos {
+  color: var(--color-texto-tenue);
+  font-style: italic;
+}
+/* Integrante 4: fin — navegación entre las 5 vistas */
+
 /* Integrante 3: sensores y sincronización */
 #cam-preview {
   width: 100%;
