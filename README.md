@@ -50,8 +50,8 @@ El Service Worker solo se registra en `localhost` o HTTPS. Para probar en un tel
 
 | Recurso                                                       | Estrategia                 | Caché                       | Control                         |
 | ------------------------------------------------------------- | -------------------------- | --------------------------- | ------------------------------- |
-| App Shell (HTML, CSS, JS, íconos)                             | Cache First                | `checkin-aguila-static-v1`  | Versión del nombre de la caché  |
-| Catálogos de `data/` (rutas, puntos, checklists, inspectores) | Cache First con TTL        | `checkin-aguila-static-v1`  | Cabecera `x-sw-timestamp`, 24 h |
+| App Shell (HTML, CSS, JS, íconos)                             | Cache First                | `checkin-aguila-static-v2`  | Versión del nombre de la caché  |
+| Catálogos de `data/` (rutas, puntos, checklists, inspectores) | Cache First con TTL        | `checkin-aguila-static-v2`  | Cabecera `x-sw-timestamp`, 24 h |
 | API simulada (historial y tablero de tickets)                 | Network First con fallback | `checkin-aguila-dynamic-v1` | FIFO de 30 registros y TTL      |
 
 **Cache First con TTL.** Las respuestas de `fetch()` son inmutables, así que el SW copia sus cabeceras en un `new Headers()`, inyecta `x-sw-timestamp` con `Date.now()` y reconstruye la respuesta con `new Response()`. Al leerla, `esRespuestaFresca()` compara su edad con el TTL de 24 h. Si venció, se intenta actualizar desde la red; si no hay red, se entrega la copia vencida para que el inspector siga operando durante todo el turno.
@@ -72,9 +72,71 @@ El Service Worker solo se registra en `localhost` o HTTPS. Para probar en un tel
 
 ---
 
-## 2. Persistencia: IndexedDB y patrón Outbox
+## 2. Persistencia: IndexedDB y patrón Outbox (Integrante 2)
 
-_Pendiente: object stores, estados y wrapper promisificado._
+### Base de datos y esquema
+
+- Base IndexedDB: `checkin-aguila-db`, versión `1`.
+- Apertura con `abrirDB()` mediante una promesa (`new Promise()`), con manejo de eventos de éxito y error de IndexedDB.
+- En `onupgradeneeded` se crea/verifica el esquema (solo si no existe cada store/índice). Se manejan errores de apertura/actualización, `onblocked` y `versionchange` (cierra la conexión cuando otra pestaña solicita una versión nueva).
+
+| Object Store | keyPath | Índices | Uso |
+| --- | --- | --- | --- |
+| `rutas_control` | `idRuta` | (sin índices adicionales) | Catálogo local de rutas |
+| `checklists_zona` | `idPunto` | (sin índices adicionales) | Catálogo local de puntos de control/checklist |
+| `outbox_rondines` | `folioRondin` | `estado`, `fechaCreacion` (no únicos) | Registros de rondín pendientes de sincronización |
+| `ordenes_mantenimiento` | `folioTicket` | `estado`, `fechaCreacion` (no únicos) | Tickets de mantenimiento pendientes de sincronización |
+
+### Operaciones implementadas (`js/db-helper.js`)
+
+**Outbox de rondines (`outbox_rondines`):**
+- `agregarRondin(registro)` (alta con `add()`, no sobrescribe folios duplicados)
+- `obtenerRondinPorFolio(folio)` (`get()`)
+- `listarRondines()` (`getAll()`)
+- `listarRondinesPorEstado(estado)` (consulta por índice `estado`)
+- `actualizarEstadoRondin(folio, nuevoEstado)` (lee con `get()` y actualiza con `put()` en la misma transacción)
+
+**Outbox de tickets (`ordenes_mantenimiento`):**
+- `agregarTicket(registro)`
+- `obtenerTicketPorFolio(folio)`
+- `listarTickets()`
+- `listarTicketsPorEstado(estado)`
+- `actualizarEstadoTicket(folio, nuevoEstado)`
+
+**Catálogos (rutas y puntos):**
+- Rutas: `guardarRuta(registro)`, `guardarRutas(registros)`, `obtenerRutaPorId(idRuta)`, `listarRutas()`
+- Puntos: `guardarPunto(registro)`, `guardarPuntos(registros)`, `obtenerPuntoPorId(idPunto)`, `listarPuntos()`
+- Los catálogos usan `put()` para guardar/actualizar. Las operaciones por lote (`guardarRutas` / `guardarPuntos`) se ejecutan en una sola transacción `readwrite`.
+
+### Estados y reglas de transición
+
+Estados permitidos: `pendiente`, `sincronizado`, `escalado`.
+
+- Al crear un rondín/ticket, el estado inicial debe ser `pendiente`. Si `estado` viene ausente, `undefined` o `null`, se asigna automáticamente `pendiente`.
+- Se rechaza cualquier otro estado inicial.
+- `actualizarEstadoRondin` / `actualizarEstadoTicket` solo permiten transición desde `pendiente` hacia `sincronizado` o `escalado`.
+- No se permite cambiar el estado de registros que ya están `sincronizado` o `escalado`. Las operaciones disponibles no permiten reactivar estos registros.
+- Las funciones de actualización de estado solo cambian `estado`; no modifican el contenido del registro.
+
+### Validaciones, transacciones y errores
+
+- Validación de objeto plano válido para registros.
+- Validación de identificadores/folios obligatorios (cadena no vacía): `idRuta`, `idPunto`, `folioRondin`, `folioTicket`.
+- Validación básica de catálogos: ruta requiere `nombreRuta` y `puntosOrdenados` (arreglo); punto requiere `nombrePunto`, `codigoZona` y `checklistItems` (arreglo).
+- Prevención de duplicados en outbox: altas con `add()` y manejo de `ConstraintError` (folio duplicado).
+- En lotes de catálogos se rechazan IDs duplicados dentro del mismo arreglo antes de escribir.
+- Lecturas en transacciones `readonly`; escrituras/actualizaciones en `readwrite`.
+- Las escrituras resuelven cuando la transacción termina correctamente (`tx.oncomplete`).
+- Las lecturas capturan el resultado en `request.onsuccess` y resuelven en `tx.oncomplete`.
+- Manejo de errores en `request.onerror`, `tx.onerror` y `tx.onabort`; en actualizaciones de estado se aborta la transacción ante validaciones que impiden continuar y se protege `store.put()` ante errores síncronos.
+- La conexión a IndexedDB se cierra al finalizar cada operación (`finally`).
+
+### Integración en la app (fase actual)
+
+- `index.html` carga `./js/db-helper.js` antes de `./js/app.js`.
+- `sw.js` incluye `./js/db-helper.js` en `APP_SHELL` y usa la caché estática `checkin-aguila-static-v2`.
+- Implementación en JavaScript Vanilla con Promises (`new Promise()`, `.then()`, `.catch()`, `.finally()`), sin `async/await` ni librerías externas.
+- Esta fase no implementa Background Sync ni sincronización con servidor; solo deja preparada la persistencia local y el manejo de estados para la integración posterior.
 
 ## 3. Sincronización en segundo plano y hardware
 
