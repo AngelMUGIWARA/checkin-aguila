@@ -138,9 +138,143 @@ Estados permitidos: `pendiente`, `sincronizado`, `escalado`.
 - Implementación en JavaScript Vanilla con Promises (`new Promise()`, `.then()`, `.catch()`, `.finally()`), sin `async/await` ni librerías externas.
 - Esta fase no implementa Background Sync ni sincronización con servidor; solo deja preparada la persistencia local y el manejo de estados para la integración posterior.
 
-## 3. Sincronización en segundo plano y hardware
+## 3. Sincronización en segundo plano y hardware (Integrante 3)
 
-_Pendiente: Background Sync, `postMessage`, fallback `online`, `geo-helper.js` y `camera-helper.js`._
+### 3.1 Módulos entregados
+
+| Archivo | Responsabilidad |
+| --- | --- |
+| `js/geo-helper.js` | Ubicación, calidad de señal y apoyo al Plan B. No calcula distancias (Haversine es de I4). |
+| `js/camera-helper.js` | Captura, compresión RN-06, fallback de archivo y liberación inmediata del stream. |
+| `js/sync-ui.js` | Orquestación de UI de red, sincronización, GPS y cámara. Se carga después de `app.js`. |
+| `sw.js` (bloque de I3) | `importScripts("./js/db-helper.js")`, evento `sync`, `postMessage` y despacho del Outbox. |
+
+`js/app.js` (I1) y `js/db-helper.js` (I2) **no se modificaron**: `sync-ui.js` existe justamente para no tocar el archivo de I1 y el wrapper de IndexedDB se consume tal cual.
+
+### 3.2 Background Sync en `sw.js`
+
+El Service Worker importa el wrapper de I2 con `importScripts("./js/db-helper.js")` y reutiliza su API real:
+
+| Necesidad | Función usada |
+| --- | --- |
+| Leer pendientes de rondines | `listarRondinesPorEstado("pendiente")` |
+| Leer pendientes de tickets | `listarTicketsPorEstado("pendiente")` |
+| Marcar un rondín | `actualizarEstadoRondin(folio, "sincronizado")` |
+| Marcar un ticket | `actualizarEstadoTicket(folio, "sincronizado")` |
+| Contar pendientes | `Promise.all` de ambas listas y `.length` |
+
+Flujo de una sincronización:
+
+1. Se recibe el evento `sync` con la etiqueta `sync-outbox` (o un `SOLICITAR_SYNC` por `postMessage`).
+2. Se notifica `SYNC_INICIADO` a las ventanas abiertas.
+3. Se procesan los dos stores en paralelo con `Promise.all`, enviando cada registro de forma secuencial con `fetch(API_SYNC_URL, { method: "POST" })`.
+4. Cada registro enviado con `respuesta.ok` se marca como `sincronizado`; al dejar de estar `pendiente` deja de listarse, por lo que no se reenvía.
+5. Si un registro falla, se acumula en `fallidos`, permanece `pendiente` y se relanza el error para que el navegador reintente el evento `sync`.
+6. Sin fallos se notifica `SYNC_COMPLETADO`; con fallos se notifica `SYNC_ERROR` y se vuelve a lanzar el error.
+7. La variable `syncEnCurso` devuelve la misma promesa si se pide otra sincronización mientras hay una activa, para no duplicar POST.
+
+> **Contrato de I2:** solo existe el campo `estado` (`pendiente`, `sincronizado`, `escalado`). No existen `fechaSync`, `intentosSync` ni `ultimoErrorSync`; un registro fallido se queda en `pendiente` y el reintento lo controla el navegador.
+
+### 3.3 Protocolo `postMessage` (SW → app)
+
+| `tipo` | Cuándo se emite | Datos |
+| --- | --- | --- |
+| `SYNC_INICIADO` | Al comenzar una sincronización | `timestamp` |
+| `SYNC_COMPLETADO` | Al terminar sin fallos | `resultados`, `pendientes`, `timestamp` |
+| `SYNC_ERROR` | Si falla la red o algún registro | `mensaje`, `detalle`, `pendientes`, `timestamp` |
+| `SYNC_ESTADO` | Respuesta a `CONSULTAR_ESTADO` | `pendientes`, `timestamp` |
+
+La app escucha estos cuatro mensajes y actualiza `#sync-estado`, `#sync-pendientes` y `#sync-badge`. Además emite el evento `outbox:actualizado` para que otros módulos refresquen su UI.
+
+### 3.4 Fallback para Safari/iOS
+
+Si existe `SyncManager`, `sync-ui.js` registra `registro.sync.register("sync-outbox")`. Si no existe (o el registro falla), usa `SOLICITAR_SYNC` por `postMessage`. **Nunca se usan las dos vías en el mismo intento** para no duplicar POST.
+
+Como respaldo adicional se sincroniza en `online`, en `visibilitychange` cuando la app vuelve a primer plano y en `load`, más el botón manual “Sincronizar ahora”.
+
+### 3.5 `geo-helper.js`
+
+Namespace `window.GeoHelper`, sin Haversine:
+
+| Función | Resultado |
+| --- | --- |
+| `obtenerUbicacionActual(opciones)` | `Promise<{latitud, longitud, precisionMetros, timestamp}>` |
+| `obtenerUbicacionParaPunto(punto)` | `{ok:true, ..., calidad, requierePlanB}` o `{ok:false, codigo, mensaje, requierePlanB}` |
+| `evaluarCalidadSenal(precisionMetros)` | `"valida"` (≤40 m), `"baja"` (41–100 m), `"invalida"` (>100 m) |
+| `consultarEstadoPermisoGeo()` | `Promise<"granted" \| "denied" \| "prompt">` |
+| `traducirErrorGeolocalizacion(error)` | Mensaje para el inspector |
+
+- Opciones por defecto: `enableHighAccuracy: true`, `timeout: 15000`, `maximumAge: 0`.
+- Códigos de error conservados: `PERMISSION_DENIED`, `POSITION_UNAVAILABLE`, `TIMEOUT`, `SIN_GPS`, `SIN_PUNTO`, `INSEGURO`, `NO_SOPORTADO`.
+- `isSecureContext === false` rechaza con `INSEGURO`.
+- Un punto con `esInteriorSinGPS: true` devuelve `SIN_GPS` **sin** encender el GPS.
+- Primero se muestra un aviso y la ubicación solo se consulta cuando el usuario lo autoriza (Pre-Permiso).
+
+### 3.6 `camera-helper.js`
+
+Namespace `window.CameraHelper`:
+
+| Función | Uso |
+| --- | --- |
+| `estaSoportada()` | Comprueba `navigator.mediaDevices.getUserMedia`. |
+| `iniciarCamara(videoEl, modo)` | Abre el stream (`environment` o `user`) y lo asigna al `<video>`. |
+| `detenerCamara()` | Detiene cada track y limpia `srcObject`. |
+| `alternarCamara(videoEl)` | Alterna trasera ↔ frontal. |
+| `capturarFoto(videoEl, opciones)` | Captura, comprime y devuelve la evidencia. |
+| `procesarArchivo(file, opciones)` | Fallback cuando no hay cámara o se niega el permiso. |
+| `blobADataURL(blob)` | Convierte la imagen a DataURL. |
+
+Contrato de evidencia (`evidencia:capturada`):
+
+```js
+{ blob, dataUrl, ancho, alto, bytes, calidad }
+```
+
+- Compresión RN-06: ancho máximo **800 px** (alto proporcional) y JPEG con calidad **0.7**.
+- El stream se libera inmediatamente al capturar, tanto en éxito como en error, y también en `pagehide`.
+- Errores normalizados: `VIDEO_INVALIDO`, `INSEGURO`, `NO_SOPORTADO`, `PERMISO_DENEGADO`, `SIN_CAMARA`, `CAMARA_OCUPADA`, `RESTRICCION_INVALIDA`, `VIDEO_NO_LISTO`, `ARCHIVO_INVALIDO`, `CAPTURA_FALLIDA`.
+- No consulta el DOM al cargar, no registra el Service Worker y no implementa la instalación de la PWA.
+
+### 3.7 `sync-ui.js`
+
+- Actualiza `#badge-red` con `navigator.onLine` y las clases `online` / `offline`.
+- Pinta los mensajes del SW y emite `outbox:actualizado`.
+- Registra Background Sync o cae al modo manual.
+- Controla el Pre-Permiso y el panel de GPS (`#gps-*`).
+- Controla el Pre-Permiso de cámara, la captura, el apagado, el cambio de cámara y el fallback de archivo (`#cam-*`).
+- Cada `getElementById` se valida con `if (!elemento) return` para no romper la app si otra vista cambia el HTML.
+- Expone `window.SyncUI` (`actualizarIndicadorRed`, `sincronizarAhora`, `mostrarAvisoGps`, `mostrarAvisoCamara`) para que I4 dispare los flujos sin reimplementarlos.
+
+### 3.8 Mapeo a reglas de negocio
+
+| Regla | Aporte de este módulo |
+| --- | --- |
+| RN-01 | `GeoHelper` entrega coordenadas y precisión; la validación de radio la hará I4 con Haversine. |
+| RN-02 | `SIN_GPS`, `SIN_PUNTO` y `requierePlanB` habilitan el Plan B. |
+| RN-05 | La cámara produce `dataUrl` comprimido y emite `evidencia:capturada`; I4 lo guardará en `evidenciaFotoBase64`. |
+| RN-06 | Compresión a 800 px y JPEG 0.7 antes de guardar la evidencia. |
+
+### 3.9 Cambios en archivos compartidos
+
+| Archivo | Dueño | Cambio realizado | Motivo |
+| --- | --- | --- | --- |
+| `sw.js` | I1 | `importScripts("./js/db-helper.js")`, bloque de sincronización al final, `./js/geo-helper.js`, `./js/camera-helper.js` y `./js/sync-ui.js` en `APP_SHELL`, caché `v2 → v5` | Background Sync solo puede vivir en el Service Worker |
+| `index.html` | I1 | Scripts de los tres módulos y contenedores con IDs `gps-`, `cam-`, `sync-` | Enlazar los módulos y su UI |
+| `css/styles.css` | I1 | `#cam-preview` al final, bajo `/* Estilos propios de cada vista */` | Presentación de la evidencia |
+| `js/app.js` | I1 | **Sin cambios** | `sync-ui.js` cubre la orquestación |
+| `js/db-helper.js` | I2 | **Sin cambios** | Se consume su API real |
+
+No se eliminaron funciones, IDs ni estilos de I1. Los bloques agregados a `sw.js` e `index.html` están delimitados con comentarios `Integrante 3: inicio/fin`.
+
+### 3.10 Pendiente de integración con I4
+
+- Haversine y `validarGeocerca`.
+- Conexión de `GeoHelper.obtenerUbicacionParaPunto(punto)` con el punto real de la vista.
+- RN-01, RN-02, RN-03, RN-04, RN-05 y RN-07 completas.
+- Guardado de `detail.dataUrl` en `evidenciaFotoBase64` al escuchar `evidencia:capturada`.
+- Navegación entre las cinco vistas, `puntoActual` y tablero de supervisión.
+- Pruebas de integración 9–13 y prueba crítica de defensa.
+- Pruebas en Android e iOS físicos sobre GitHub Pages.
 
 ## 4. Lógica de negocio y geocercas
 
