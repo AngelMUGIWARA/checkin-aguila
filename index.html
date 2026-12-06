@@ -22,6 +22,16 @@
     </header>
 
     <main>
+      <!-- Integrante 4: inicio — navegación entre las 5 vistas -->
+      <nav id="nav-vistas" class="nav-vistas" aria-label="Secciones de la aplicación">
+        <button type="button" data-vista="vista-inicio" aria-current="true">Inicio</button>
+        <button type="button" data-vista="vista-punto">Punto</button>
+        <button type="button" data-vista="vista-ticket">Ticket</button>
+        <button type="button" data-vista="vista-outbox">Outbox</button>
+        <button type="button" data-vista="vista-tablero">Tablero</button>
+      </nav>
+      <!-- Integrante 4: fin — navegación entre las 5 vistas -->
+
       <!-- Guía de instalación manual (navegadores sin beforeinstallprompt, ej. Safari) -->
       <div id="guia-ios" class="aviso" hidden>
         <p>Para instalar CheckIn Águila en tu iPhone o iPad:</p>
@@ -35,6 +45,29 @@
       <!-- Vista 1: Selección de ruta e inspector -->
       <section id="vista-inicio" class="vista">
         <h2>Iniciar Rondín</h2>
+
+        <!-- Integrante 4: inicio — selección de inspector y ruta -->
+        <div class="tarjeta">
+          <span class="etiqueta">Inspector</span>
+          <label for="sel-inspector">Selecciona tu nombre</label>
+          <select id="sel-inspector"></select>
+          <p id="inspector-detalle" class="texto-secundario"></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Ruta del turno</span>
+          <label for="sel-ruta">Selecciona la ruta a recorrer</label>
+          <select id="sel-ruta"></select>
+          <p id="ruta-detalle" class="dato-mono"></p>
+          <div id="ruta-progreso" class="progreso-ruta" aria-hidden="true"></div>
+          <ol id="ruta-puntos" class="lista-puntos"></ol>
+        </div>
+
+        <button id="btn-iniciar-rondin" class="btn btn-primario" type="button" disabled>
+          Iniciar Rondín
+        </button>
+        <p id="inicio-mensaje" class="texto-secundario"></p>
+        <!-- Integrante 4: fin — selección de inspector y ruta -->
       </section>
 
       <!-- Vista 2: Punto de control actual (geocerca, Plan B y checklist) -->
@@ -115,5 +148,8 @@
     <!-- Integrante 4: fin -->
     <script src="./js/app.js"></script>
     <script src="./js/sync-ui.js"></script>
+    <!-- Integrante 4: inicio — catálogos y navegación -->
+    <script src="./js/app-ui.js"></script>
+    <!-- Integrante 4: fin -->
   </body>
 </html>
