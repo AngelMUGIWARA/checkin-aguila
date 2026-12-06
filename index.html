@@ -45,7 +45,29 @@
       <!-- Vista 3: Ticket de mantenimiento con evidencia fotográfica -->
       <section id="vista-ticket" class="vista" hidden>
         <h2>Ticket de Mantenimiento</h2>
-        <video id="visor-camara" autoplay playsinline muted></video>
+
+        <!-- Integrante 3: inicio — permiso y evidencia fotográfica -->
+        <div id="cam-aviso-permiso" class="aviso" hidden>
+          <p class="etiqueta">Permiso de cámara</p>
+          <p>La cámara solo se usará para capturar la evidencia del hallazgo y se apagará al terminar.</p>
+          <button id="btn-cam-confirmar" type="button">Permitir cámara</button>
+        </div>
+
+        <button id="btn-cam-cancelar" class="btn btn-secundario" type="button" hidden>Ahora no</button>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Evidencia fotográfica</span>
+          <video id="visor-camara" autoplay playsinline muted></video>
+          <img id="cam-preview" hidden alt="Evidencia fotográfica" />
+          <p id="cam-mensaje" class="texto-secundario"></p>
+          <button id="btn-cam-preparar" class="btn btn-primario" type="button">Preparar cámara</button>
+          <button id="btn-cam-capturar" class="btn btn-primario" type="button" hidden>Tomar foto</button>
+          <button id="btn-cam-apagar" class="btn btn-secundario" type="button" hidden>Apagar cámara</button>
+          <button id="btn-cam-alternar" class="btn btn-secundario" type="button" hidden>Cambiar cámara</button>
+          <button id="btn-cam-archivo" class="btn btn-secundario" type="button">Usar archivo</button>
+          <input id="cam-archivo" type="file" accept="image/*" capture="environment" hidden />
+        </div>
+        <!-- Integrante 3: fin — permiso y evidencia fotográfica -->
       </section>
 
       <!-- Vista 4: Bandeja de salida (registros pendientes) -->
@@ -60,6 +82,7 @@
     </main>
     <script src="./js/db-helper.js"></script>
     <script src="./js/geo-helper.js"></script>
+    <script src="./js/camera-helper.js"></script>
     <script src="./js/app.js"></script>
   </body>
 </html>
