@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f172a" />
+    <meta
+      name="description"
+      content="Control de rondines, mantenimiento preventivo y auditoría de infraestructura offline."
+    />
+    <title>CheckIn Águila</title>
+    <link rel="stylesheet" href="./css/styles.css" />
+    <link rel="manifest" href="./manifest.json" />
+    <link rel="icon" href="./icons/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header>
+      <h1>CheckIn Águila</h1>
+      <span id="badge-red" class="badge online">En Línea</span>
+      <button id="btn-instalar" type="button" hidden>Instalar App</button>
+    </header>
+
+    <main>
+      <!-- Integrante 4: inicio — navegación entre las 5 vistas -->
+      <nav id="nav-vistas" class="nav-vistas" aria-label="Secciones de la aplicación">
+        <button type="button" data-vista="vista-inicio" aria-current="true">Inicio</button>
+        <button type="button" data-vista="vista-punto">Punto</button>
+        <button type="button" data-vista="vista-ticket">Ticket</button>
+        <button type="button" data-vista="vista-outbox">Outbox</button>
+        <button type="button" data-vista="vista-tablero">Tablero</button>
+      </nav>
+      <!-- Integrante 4: fin — navegación entre las 5 vistas -->
+
+      <!-- Guía de instalación manual (navegadores sin beforeinstallprompt, ej. Safari) -->
+      <div id="guia-ios" class="aviso" hidden>
+        <p>Para instalar CheckIn Águila en tu iPhone o iPad:</p>
+        <ol>
+          <li>Toca el botón Compartir en la barra del navegador.</li>
+          <li>Elige "Agregar a inicio".</li>
+          <li>Confirma con "Agregar".</li>
+        </ol>
+        <button id="btn-cerrar-guia-ios" type="button">Entendido</button>
+      </div>
+      <!-- Vista 1: Selección de ruta e inspector -->
+      <section id="vista-inicio" class="vista">
+        <h2>Iniciar Rondín</h2>
+
+        <!-- Integrante 4: inicio — selección de inspector y ruta -->
+        <div class="tarjeta">
+          <span class="etiqueta">Inspector</span>
+          <label for="sel-inspector">Selecciona tu nombre</label>
+          <select id="sel-inspector"></select>
+          <p id="inspector-detalle" class="texto-secundario"></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Ruta del turno</span>
+          <label for="sel-ruta">Selecciona la ruta a recorrer</label>
+          <select id="sel-ruta"></select>
+          <p id="ruta-detalle" class="dato-mono"></p>
+          <div id="ruta-progreso" class="progreso-ruta" aria-hidden="true"></div>
+          <ol id="ruta-puntos" class="lista-puntos"></ol>
+        </div>
+
+        <button id="btn-iniciar-rondin" class="btn btn-primario" type="button" disabled>
+          Iniciar Rondín
+        </button>
+        <p id="inicio-mensaje" class="texto-secundario"></p>
+        <!-- Integrante 4: fin — selección de inspector y ruta -->
+      </section>
+
+      <!-- Vista 2: Punto de control actual (geocerca, Plan B y checklist) -->
+      <section id="vista-punto" class="vista" hidden>
+        <h2>Punto de Control</h2>
+
+        <!-- Integrante 4: inicio — sesión del rondín -->
+        <div id="sesion-panel" class="tarjeta" hidden>
+          <span class="etiqueta" id="sesion-ruta">SIN SESIÓN</span>
+          <h3 id="sesion-titulo">No hay un rondín en curso</h3>
+          <p id="sesion-detalle" class="texto-secundario"></p>
+          <div id="sesion-progreso" class="progreso-ruta" aria-hidden="true"></div>
+          <p id="sesion-aviso" class="dato-mono"></p>
+          <button id="btn-descartar-sesion" class="btn btn-secundario" type="button" hidden>
+            Descartar sesión
+          </button>
+        </div>
+        <!-- Integrante 4: fin — sesión del rondín -->
+
+        <!-- Integrante 4: inicio — punto de control: geocerca, Plan B y checklist -->
+        <div id="punto-panel" class="tarjeta" hidden>
+          <span class="etiqueta" id="punto-zona"></span>
+          <h3 id="punto-nombre">Cargando punto…</h3>
+          <p id="punto-folio" class="dato-mono"></p>
+          <p id="punto-exito" class="dato-mono" hidden></p>
+
+          <div id="punto-trabajo">
+            <!-- RN-01 / RN-02: validación de la geocerca -->
+            <div class="punto-bloque">
+              <p class="etiqueta">Geocerca</p>
+              <p id="geocerca-estado" class="texto-secundario"></p>
+              <p id="geocerca-detalle" class="dato-mono"></p>
+              <p id="geocerca-aviso" class="punto-aviso" hidden></p>
+              <span id="geocerca-badge" class="badge pendiente" hidden></span>
+              <button id="btn-validar-geocerca" class="btn btn-primario" type="button">
+                Permitir ubicación y validar
+              </button>
+            </div>
+
+            <!-- RN-02: Plan B por código de zona -->
+            <div id="planb-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Plan B — código de zona</p>
+              <p id="planb-ayuda" class="texto-secundario"></p>
+              <label for="planb-codigo">Código rotulado en el muro</label>
+              <input
+                id="planb-codigo"
+                type="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Ej. ZN-ACC-01"
+              />
+              <button id="btn-planb-verificar" class="btn btn-primario" type="button">
+                Verificar código
+              </button>
+              <p id="planb-estado" class="texto-secundario"></p>
+            </div>
+
+            <!-- RN-04: checklist obligatorio -->
+            <div id="checklist-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Checklist del punto</p>
+              <p id="checklist-contador" class="dato-mono"></p>
+              <div id="checklist-lista"></div>
+            </div>
+
+            <button id="btn-registrar-punto" class="btn btn-primario" type="button" disabled>
+              Registrar punto
+            </button>
+            <p id="registro-hint" class="texto-secundario"></p>
+
+            <!-- RN-03: justificación por acceso bloqueado -->
+            <button id="btn-no-puede-acceder" class="btn btn-secundario" type="button">
+              No pude acceder al punto
+            </button>
+
+            <div id="justificacion-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Motivo de omisión (RN-03)</p>
+              <label for="justificacion-motivo">Selecciona el motivo</label>
+              <select id="justificacion-motivo">
+                <option value="Acceso bloqueado / Área restringida">
+                  Acceso bloqueado / Área restringida
+                </option>
+                <option value="Condiciones de seguridad">Condiciones de seguridad</option>
+                <option value="Punto inaccesible temporalmente">
+                  Punto inaccesible temporalmente
+                </option>
+              </select>
+              <label for="justificacion-detalle">Detalle (opcional)</label>
+              <input
+                id="justificacion-detalle"
+                type="text"
+                autocomplete="off"
+                placeholder="Ej. reja cerrada con candado"
+              />
+              <button id="btn-guardar-justificacion" class="btn btn-primario" type="button">
+                Guardar justificación
+              </button>
+              <button id="btn-cancelar-justificacion" class="btn btn-secundario" type="button">
+                Cancelar
+              </button>
+              <p id="justificacion-estado" class="texto-secundario"></p>
+            </div>
+          </div>
+
+          <p id="punto-bloqueo" class="punto-aviso" hidden></p>
+          <button id="btn-ir-ticket" class="btn btn-primario" type="button" hidden>
+            Ir a crear el ticket
+          </button>
+        </div>
+        <!-- Integrante 4: fin — punto de control -->
+
+        <!-- Integrante 3: inicio — validación GPS con Pre-Permiso -->
+        <div id="gps-aviso-permiso" class="aviso" hidden>
+          <p class="etiqueta">Permiso de ubicación</p>
+          <p>Para validar la geocerca se necesita tu ubicación. Solo se solicita al confirmar.</p>
+          <button id="btn-gps-permitir" type="button">Permitir ubicación</button>
+        </div>
+
+        <button id="btn-gps-cancelar" class="btn btn-secundario" type="button" hidden>Ahora no</button>
+
+        <div id="gps-panel" class="tarjeta" hidden>
+          <span class="etiqueta">Validación GPS</span>
+          <p id="gps-estado" class="texto-secundario"></p>
+          <p id="gps-resultado" class="dato-mono"></p>
+          <span id="gps-badge" class="badge pendiente" hidden>Plan B</span>
+        </div>
+        <!-- Integrante 3: fin — validación GPS con Pre-Permiso -->
+      </section>
+
+      <!-- Vista 3: Ticket de mantenimiento con evidencia fotográfica -->
+      <section id="vista-ticket" class="vista" hidden>
+        <h2>Ticket de Mantenimiento</h2>
+
+        <!-- Integrante 4: inicio — orden de mantenimiento (RN-05) -->
+        <p id="ticket-exito" class="dato-mono" hidden></p>
+
+        <div id="ticket-vacio" class="tarjeta">
+          <span class="etiqueta">Sin hallazgos</span>
+          <p class="texto-secundario">
+            No hay puntos con fallas pendientes de ticket. Cuando marques un ítem como
+            "Falla" en el checklist, aquí se generará la orden de mantenimiento.
+          </p>
+        </div>
+
+        <div id="ticket-trabajo" class="tarjeta" hidden>
+          <span class="etiqueta">Orden de mantenimiento (RN-05)</span>
+          <label for="ticket-punto">Punto con hallazgo</label>
+          <select id="ticket-punto"></select>
+          <p id="ticket-origen" class="dato-mono"></p>
+
+          <p class="etiqueta">Fallas detectadas</p>
+          <ul id="ticket-fallas" class="ticket-fallas"></ul>
+
+          <label for="ticket-prioridad">Prioridad</label>
+          <select id="ticket-prioridad">
+            <option value="baja">Baja</option>
+            <option value="media" selected>Media</option>
+            <option value="critica">Crítica</option>
+          </select>
+
+          <label for="ticket-notas">Observaciones (opcional)</label>
+          <textarea id="ticket-notas" placeholder="Ej. fuga visible bajo el tablero"></textarea>
+
+          <button id="btn-ticket-capturar" class="btn btn-secundario" type="button">
+            Capturar evidencia
+          </button>
+        </div>
+        <!-- Integrante 4: fin — orden de mantenimiento (RN-05) -->
+
+        <!-- Integrante 3: inicio — permiso y evidencia fotográfica -->
+        <div id="cam-aviso-permiso" class="aviso" hidden>
+          <p class="etiqueta">Permiso de cámara</p>
+          <p>La cámara solo se usará para capturar la evidencia del hallazgo y se apagará al terminar.</p>
+          <button id="btn-cam-confirmar" type="button">Permitir cámara</button>
+        </div>
+
+        <button id="btn-cam-cancelar" class="btn btn-secundario" type="button" hidden>Ahora no</button>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Evidencia fotográfica</span>
+          <video id="visor-camara" autoplay playsinline muted></video>
+          <img id="cam-preview" hidden alt="Evidencia fotográfica" />
+          <p id="cam-mensaje" class="texto-secundario"></p>
+          <button id="btn-cam-preparar" class="btn btn-primario" type="button">Preparar cámara</button>
+          <button id="btn-cam-capturar" class="btn btn-primario" type="button" hidden>Tomar foto</button>
+          <button id="btn-cam-apagar" class="btn btn-secundario" type="button" hidden>Apagar cámara</button>
+          <button id="btn-cam-alternar" class="btn btn-secundario" type="button" hidden>Cambiar cámara</button>
+          <button id="btn-cam-archivo" class="btn btn-secundario" type="button">Usar archivo</button>
+          <input id="cam-archivo" type="file" accept="image/*" capture="environment" hidden />
+        </div>
+        <!-- Integrante 3: fin — permiso y evidencia fotográfica -->
+
+        <!-- Integrante 4: inicio — creación del ticket y tickets locales -->
+        <div class="tarjeta">
+          <span class="etiqueta">Evidencia del ticket</span>
+          <p id="ticket-evidencia" class="dato-mono"></p>
+          <button id="btn-ticket-crear" class="btn btn-primario" type="button" disabled>
+            Crear ticket
+          </button>
+          <p id="ticket-hint" class="texto-secundario"></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tickets generados</span>
+          <p id="ticket-lista-vacia" class="texto-secundario">Sin tickets todavía.</p>
+          <ul id="ticket-lista" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — creación del ticket y tickets locales -->
+      </section>
+
+      <!-- Vista 4: Bandeja de salida (registros pendientes) -->
+      <section id="vista-outbox" class="vista" hidden>
+        <h2>Bandeja de Salida</h2>
+
+        <!-- Integrante 3: inicio — estado de sincronización -->
+        <div class="tarjeta">
+          <span class="etiqueta">Sincronización</span>
+          <p id="sync-estado" class="texto-secundario"></p>
+          <p id="sync-pendientes" class="dato-mono"></p>
+          <span id="sync-badge" class="badge pendiente">Pendiente</span>
+          <button id="btn-sincronizar-ahora" class="btn btn-primario" type="button">Sincronizar ahora</button>
+        </div>
+        <!-- Integrante 3: fin — estado de sincronización -->
+
+        <!-- Integrante 4: inicio — registros locales del outbox -->
+        <div class="tarjeta">
+          <span class="etiqueta">Registros locales</span>
+          <p id="outbox-vacio" class="texto-secundario">Sin registros todavía.</p>
+          <ul id="outbox-lista" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — registros locales del outbox -->
+      </section>
+
+      <!-- Vista 5: Tablero de cumplimiento e incidencias -->
+      <section id="vista-tablero" class="vista" hidden>
+        <h2>Tablero de Supervisión</h2>
+
+        <!-- Integrante 4: inicio — panel de cumplimiento por turno (Network First) -->
+        <div class="tarjeta">
+          <div class="outbox-cabecera">
+            <span class="etiqueta">Fuente de datos</span>
+            <span id="tablero-fuente-badge" class="badge pendiente">…</span>
+          </div>
+          <p id="tablero-fuente" class="texto-secundario"></p>
+          <label for="tablero-periodo">Periodo</label>
+          <select id="tablero-periodo">
+            <option value="hoy" selected>Hoy</option>
+            <option value="todo">Todo el historial local</option>
+          </select>
+          <button id="btn-tablero-actualizar" class="btn btn-secundario" type="button">
+            Actualizar
+          </button>
+          <p id="tablero-actualizado" class="dato-mono"></p>
+        </div>
+
+        <div id="tablero-kpis" class="tablero-kpis"></div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Cumplimiento por turno</span>
+          <div id="tablero-turnos"></div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tickets por prioridad</span>
+          <div id="tablero-prioridades"></div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Alertas críticas</span>
+          <p id="tablero-alertas-vacio" class="texto-secundario">Sin tickets críticos en el periodo.</p>
+          <ul id="tablero-alertas" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — panel de cumplimiento por turno -->
+      </section>
+    </main>
+    <script src="./js/db-helper.js"></script>
+    <script src="./js/geo-helper.js"></script>
+    <script src="./js/camera-helper.js"></script>
+    <!-- Integrante 4: inicio — motor de geocercas (RN-01 / RN-02) -->
+    <script src="./js/geocerca-helper.js"></script>
+    <!-- Integrante 4: fin -->
+    <script src="./js/app.js"></script>
+    <script src="./js/sync-ui.js"></script>
+    <!-- Integrante 4: inicio — catálogos y navegación -->
+    <script src="./js/app-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — motor de sesión y bitácora -->
+    <script src="./js/rondin-engine.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — punto de control (geocerca, Plan B, checklist) -->
+    <script src="./js/punto-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — orden de mantenimiento con evidencia (RN-05 / RN-06) -->
+    <script src="./js/ticket-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — tablero de supervisión (Network First) -->
+    <script src="./js/tablero-ui.js"></script>
+    <!-- Integrante 4: fin -->
+  </body>
+</html>

@@ -1,0 +1,18 @@
+[
+  {
+    "idRuta": "R-01",
+    "nombreRuta": "Perímetro y Edificio A",
+    "turno": "matutino",
+    "puntosOrdenados": ["P-01", "P-02", "P-03", "P-04"],
+    "toleranciaMinutos": 15,
+    "activa": true
+  },
+  {
+    "idRuta": "R-02",
+    "nombreRuta": "Estacionamiento y Cuarto de Máquinas",
+    "turno": "nocturno",
+    "puntosOrdenados": ["P-03", "P-04"],
+    "toleranciaMinutos": 20,
+    "activa": true
+  }
+]
