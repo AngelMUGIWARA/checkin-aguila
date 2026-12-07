@@ -522,6 +522,53 @@ textarea {
 }
 /* Integrante 4: fin — punto de control */
 
+/* Integrante 4: inicio — orden de mantenimiento (RN-05) */
+.ticket-fallas {
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--color-falla-texto);
+  font-size: 0.875rem;
+}
+
+#ticket-exito {
+  padding: var(--espacio-sm) var(--espacio-md);
+  border: 1px solid var(--color-ok-fondo);
+  border-radius: var(--radio-sm);
+  background: var(--color-ok-fondo);
+  color: var(--color-ok-texto);
+  font-size: 0.8125rem;
+}
+
+.ticket-evidencia-ok {
+  color: var(--color-ok-texto);
+}
+
+.ticket-item {
+  display: flex;
+  gap: var(--espacio-sm);
+  align-items: flex-start;
+}
+
+.ticket-miniatura {
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: var(--radio-sm);
+  border: 1px solid var(--color-borde);
+}
+
+.ticket-cuerpo {
+  flex: 1;
+  min-width: 0;
+}
+
+#ticket-hint:empty,
+#ticket-origen:empty {
+  display: none;
+}
+/* Integrante 4: fin — orden de mantenimiento (RN-05) */
+
 /* Integrante 3: sensores y sincronización */
 #cam-preview {
   width: 100%;

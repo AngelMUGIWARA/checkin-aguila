@@ -9,6 +9,7 @@
  * - Plan B por código de zona cuando no hay GPS fiable (RN-02).
  * - Checklist obligatorio con tres opciones por ítem (RN-04).
  * - Justificación de acceso bloqueado (RN-03).
+ * - Fase 5: no abre el siguiente punto mientras haya fallas sin ticket (RN-05).
  *
  * Eventos emitidos:
  * - "punto:abierto"     -> {punto, folioRondin}
@@ -373,6 +374,55 @@
   function ocultarTrabajo() {
     mostrar(porId("punto-trabajo"), false);
     mostrar(porId("punto-bloqueo"), false);
+    mostrar(porId("btn-ir-ticket"), false);
+  }
+
+  // RN-05: registros con falla que aún no tienen ticket (los calcula TicketUI).
+  function ticketsPendientes() {
+    if (!global.TicketUI || typeof global.TicketUI.listarPendientes !== "function") {
+      return Promise.resolve([]);
+    }
+    return global.TicketUI.listarPendientes().catch(function (error) {
+      console.error("[I4] No fue posible consultar tickets pendientes:", error);
+      return [];
+    });
+  }
+
+  function pintarBloqueoTicket(pendientesTicket) {
+    var panel = porId("punto-panel");
+    if (!panel) return;
+
+    puntoActual = null;
+    registroAbierto = null;
+    panelListo = false;
+
+    mostrar(panel, true);
+    ocultarTrabajo();
+    pintarExito();
+
+    var nombres = pendientesTicket
+      .map(function (pendiente) {
+        return pendiente.punto && pendiente.punto.nombrePunto
+          ? pendiente.punto.nombrePunto
+          : pendiente.registro.idPunto;
+      })
+      .join(", ");
+
+    fijarTexto(porId("punto-zona"), "RN-05 · TICKET OBLIGATORIO");
+    fijarTexto(porId("punto-nombre"), "Crea el ticket de mantenimiento antes de avanzar");
+    fijarTexto(porId("punto-folio"), "");
+    fijarTexto(
+      porId("punto-bloqueo"),
+      "Hallazgos sin ticket ni foto de evidencia: " + nombres + ".",
+    );
+    mostrar(porId("punto-bloqueo"), true);
+    mostrar(porId("btn-ir-ticket"), true);
+  }
+
+  function irATicket() {
+    if (global.AppUI && typeof global.AppUI.navegarAVista === "function") {
+      global.AppUI.navegarAVista("vista-ticket");
+    }
   }
 
   function pintarExito() {
@@ -400,6 +450,7 @@
     mostrar(panel, true);
     mostrar(porId("punto-trabajo"), true);
     mostrar(porId("punto-bloqueo"), false);
+    mostrar(porId("btn-ir-ticket"), false);
     pintarExito();
 
     var interior = punto.esInteriorSinGPS === true;
@@ -541,24 +592,32 @@
           }
         }
 
-        if (contexto.completado || puntos.length === 0) {
-          pintarCompletado(contexto);
-          return;
-        }
+        // RN-05: no se avanza al siguiente punto mientras haya fallas sin ticket.
+        return ticketsPendientes().then(function (pendientesTicket) {
+          if (pendientesTicket.length > 0) {
+            pintarBloqueoTicket(pendientesTicket);
+            return;
+          }
 
-        var punto = puntos[contexto.indiceActual];
-        if (!punto) {
-          pintarCompletado(contexto);
-          return;
-        }
+          if (contexto.completado || puntos.length === 0) {
+            pintarCompletado(contexto);
+            return;
+          }
 
-        // Mismo punto ya pintado: no se repinta (se perderían las respuestas).
-        if (panelListo && puntoActual && puntoActual.idPunto === punto.idPunto) {
-          return;
-        }
+          var punto = puntos[contexto.indiceActual];
+          if (!punto) {
+            pintarCompletado(contexto);
+            return;
+          }
 
-        return global.RondinEngine.abrirPunto(punto.idPunto).then(function (registro) {
-          pintarPunto(punto, registro);
+          // Mismo punto ya pintado: no se repinta (se perderían las respuestas).
+          if (panelListo && puntoActual && puntoActual.idPunto === punto.idPunto) {
+            return;
+          }
+
+          return global.RondinEngine.abrirPunto(punto.idPunto).then(function (registro) {
+            pintarPunto(punto, registro);
+          });
         });
       })
       .catch(function (error) {
@@ -707,6 +766,7 @@
     enlazar("btn-no-puede-acceder", mostrarJustificacion);
     enlazar("btn-guardar-justificacion", guardarJustificacion);
     enlazar("btn-cancelar-justificacion", cancelarJustificacion);
+    enlazar("btn-ir-ticket", irATicket);
 
     // Enter dentro de los campos del Plan B / justificación.
     var codigoPlanb = porId("planb-codigo");
@@ -743,6 +803,13 @@
     });
 
     global.addEventListener("rondin:descartado", limpiar);
+
+    // Al crear el ticket se libera el bloqueo de RN-05.
+    global.addEventListener("ticket:creado", function () {
+      if (global.AppUI && typeof global.AppUI.obtenerVistaActual === "function") {
+        if (global.AppUI.obtenerVistaActual() === "vista-punto") cargarPunto();
+      }
+    });
 
     global.addEventListener("catalogos:listos", function () {
       if (global.AppUI && typeof global.AppUI.obtenerVistaActual === "function") {
