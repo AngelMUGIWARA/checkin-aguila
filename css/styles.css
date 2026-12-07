@@ -569,6 +569,99 @@ textarea {
 }
 /* Integrante 4: fin — orden de mantenimiento (RN-05) */
 
+/* Integrante 4: inicio — tablero de supervisión */
+.tablero-kpis {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--espacio-sm);
+}
+
+.tablero-kpi {
+  padding: var(--espacio-sm) var(--espacio-md);
+  background: var(--color-superficie);
+  border: 1px solid var(--color-borde);
+  border-radius: var(--radio-md);
+}
+
+.tablero-kpi-valor {
+  font-size: 1.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-texto);
+}
+
+.tablero-kpi-etiqueta {
+  font-size: 0.75rem;
+  color: var(--color-texto-secundario);
+}
+
+.tablero-kpi.alerta {
+  border-color: var(--color-falla-fondo);
+}
+
+.tablero-turno {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  padding: var(--espacio-sm) 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.tablero-turno:last-child {
+  border-bottom: none;
+}
+
+.tablero-turno-nombre {
+  font-weight: 600;
+}
+
+.tablero-ruta {
+  padding-left: var(--espacio-sm);
+  border-left: 2px solid var(--color-borde-fuerte);
+}
+
+.tablero-barra {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--color-borde-fuerte);
+  overflow: hidden;
+}
+
+.tablero-barra span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--color-accion);
+}
+
+.tablero-prioridad {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr 2rem;
+  align-items: center;
+  gap: var(--espacio-sm);
+  padding: var(--espacio-xs) 0;
+}
+
+.tablero-prioridad .badge {
+  text-align: center;
+}
+
+.tablero-prioridad .dato-mono {
+  text-align: right;
+  color: var(--color-texto);
+}
+
+#tablero-actualizado:empty {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .tablero-kpis {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+/* Integrante 4: fin — tablero de supervisión */
+
 /* Integrante 3: sensores y sincronización */
 #cam-preview {
   width: 100%;

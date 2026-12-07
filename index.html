@@ -304,6 +304,43 @@
       <!-- Vista 5: Tablero de cumplimiento e incidencias -->
       <section id="vista-tablero" class="vista" hidden>
         <h2>Tablero de Supervisión</h2>
+
+        <!-- Integrante 4: inicio — panel de cumplimiento por turno (Network First) -->
+        <div class="tarjeta">
+          <div class="outbox-cabecera">
+            <span class="etiqueta">Fuente de datos</span>
+            <span id="tablero-fuente-badge" class="badge pendiente">…</span>
+          </div>
+          <p id="tablero-fuente" class="texto-secundario"></p>
+          <label for="tablero-periodo">Periodo</label>
+          <select id="tablero-periodo">
+            <option value="hoy" selected>Hoy</option>
+            <option value="todo">Todo el historial local</option>
+          </select>
+          <button id="btn-tablero-actualizar" class="btn btn-secundario" type="button">
+            Actualizar
+          </button>
+          <p id="tablero-actualizado" class="dato-mono"></p>
+        </div>
+
+        <div id="tablero-kpis" class="tablero-kpis"></div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Cumplimiento por turno</span>
+          <div id="tablero-turnos"></div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tickets por prioridad</span>
+          <div id="tablero-prioridades"></div>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Alertas críticas</span>
+          <p id="tablero-alertas-vacio" class="texto-secundario">Sin tickets críticos en el periodo.</p>
+          <ul id="tablero-alertas" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — panel de cumplimiento por turno -->
       </section>
     </main>
     <script src="./js/db-helper.js"></script>
@@ -325,6 +362,9 @@
     <!-- Integrante 4: fin -->
     <!-- Integrante 4: inicio — orden de mantenimiento con evidencia (RN-05 / RN-06) -->
     <script src="./js/ticket-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — tablero de supervisión (Network First) -->
+    <script src="./js/tablero-ui.js"></script>
     <!-- Integrante 4: fin -->
   </body>
 </html>
