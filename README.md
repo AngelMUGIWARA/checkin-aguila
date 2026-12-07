@@ -20,10 +20,17 @@ checkin-aguila/
 ├── sw.js                Service Worker (en la raíz para controlar toda la app)
 ├── css/styles.css       Sistema visual base mobile-first
 ├── js/
-│   ├── app.js           UI, eventos, registro del SW e instalación
-│   ├── db-helper.js     Persistencia en IndexedDB
-│   ├── geo-helper.js    Geolocalización
-│   └── camera-helper.js Cámara y evidencia fotográfica
+│   ├── app.js              UI, eventos, registro del SW e instalación (I1)
+│   ├── db-helper.js        Persistencia en IndexedDB (I2)
+│   ├── geo-helper.js       Geolocalización (I3)
+│   ├── camera-helper.js    Cámara y evidencia fotográfica (I3)
+│   ├── sync-ui.js          UI de red, sincronización, GPS y cámara (I3)
+│   ├── geocerca-helper.js  Haversine y validación de geocerca (I4)
+│   ├── app-ui.js           Catálogos y navegación entre vistas (I4)
+│   ├── rondin-engine.js    Sesión, folios, timestamps y outbox (I4)
+│   ├── punto-ui.js         Punto de control: geocerca, Plan B y checklist (I4)
+│   ├── ticket-ui.js        Orden de mantenimiento con evidencia (I4)
+│   └── tablero-ui.js       Tablero de supervisión por turno (I4)
 ├── data/                Catálogos (API simulada estática)
 │   ├── rutas.json
 │   ├── puntos.json
@@ -268,14 +275,205 @@ No se eliminaron funciones, IDs ni estilos de I1. Los bloques agregados a `sw.js
 
 ### 3.10 Pendiente de integración con I4
 
-- Haversine y `validarGeocerca`.
-- Conexión de `GeoHelper.obtenerUbicacionParaPunto(punto)` con el punto real de la vista.
-- RN-01, RN-02, RN-03, RN-04, RN-05 y RN-07 completas.
-- Guardado de `detail.dataUrl` en `evidenciaFotoBase64` al escuchar `evidencia:capturada`.
-- Navegación entre las cinco vistas, `puntoActual` y tablero de supervisión.
-- Pruebas de integración 9–13 y prueba crítica de defensa.
-- Pruebas en Android e iOS físicos sobre GitHub Pages.
+<!-- Integrante 4: inicio — estado de la integración con I3 -->
+Integrado por I4 (detalle en la [sección 4](#4-lógica-de-negocio-geocercas-y-supervisión-integrante-4)):
 
-## 4. Lógica de negocio y geocercas
+- [x] Haversine y `validarGeocerca` → `js/geocerca-helper.js` ([4.3](#43-motor-de-geocercas-haversine)).
+- [x] `GeoHelper.obtenerUbicacionParaPunto(punto)` conectado al punto real de la vista → `js/punto-ui.js`.
+- [x] RN-01, RN-02, RN-03, RN-04, RN-05 y RN-07 completas ([4.4](#44-reglas-de-negocio-rn-01-a-rn-07)).
+- [x] `detail.dataUrl` de `evidencia:capturada` guardado en `evidenciaFotoBase64` → `js/ticket-ui.js`.
+- [x] Navegación entre las cinco vistas (`js/app-ui.js`), punto actual (`js/punto-ui.js`) y tablero de supervisión (`js/tablero-ui.js`).
 
-_Pendiente: fórmula de Haversine, reglas RN-01 a RN-07 y panel de supervisión._
+Pendiente del equipo:
+
+- [ ] Prueba crítica de defensa completa (Modo Avión → cierre de la PWA → sincronización automática).
+- [ ] Pruebas en Android e iOS físicos sobre GitHub Pages.
+<!-- Integrante 4: fin — estado de la integración con I3 -->
+
+## 4. Lógica de negocio, geocercas y supervisión (Integrante 4)
+
+<!-- Integrante 4: inicio — documentación de la lógica de negocio -->
+
+### 4.1 Módulos entregados
+
+Cada módulo es un IIFE que publica un único namespace en `window`, consulta el DOM de forma null-safe (`if (!elemento) return`) y no usa `async/await`. Ninguno reimplementa IndexedDB, la cámara ni el GPS: consumen las APIs de I2 e I3 tal cual.
+
+| Archivo | Namespace | Responsabilidad | Reglas |
+| --- | --- | --- | --- |
+| `js/geocerca-helper.js` | `GeocercaHelper` | Fórmula de Haversine, validación de radio y del código de zona. Síncrono puro: no toca DOM, IndexedDB ni SW. | RN-01, RN-02 |
+| `js/app-ui.js` | `AppUI` | Descarga `data/*.json`, los guarda en IndexedDB y navega entre las 5 vistas. | — |
+| `js/rondin-engine.js` | `RondinEngine` | Sesión del rondín, folios, timestamps, secuencia de la ruta y escritura en `outbox_rondines`. Pinta la sesión y la bandeja de salida. | RN-03, RN-07 |
+| `js/punto-ui.js` | `PuntoUI` | Punto de control en pantalla: geocerca, Plan B, checklist y justificación de omisión. | RN-01 a RN-05 |
+| `js/ticket-ui.js` | `TicketUI` | Orden de mantenimiento con evidencia fotográfica en `ordenes_mantenimiento`. | RN-05, RN-06 |
+| `js/tablero-ui.js` | `TableroUI` | Cumplimiento por turno, tickets por prioridad y alertas críticas con Network First. | — |
+
+Orden de carga en `index.html`: `db-helper` → `geo-helper` → `camera-helper` → **`geocerca-helper`** → `app` → `sync-ui` → **`app-ui`** → **`rondin-engine`** → **`punto-ui`** → **`ticket-ui`** → **`tablero-ui`**.
+
+### 4.2 Flujo del rondín y eventos
+
+1. **Inicio:** `AppUI` carga catálogos con `fetch()` (atendido por el SW con Cache First + TTL; si falla, desde IndexedDB) y llena los selectores. Al pulsar *Iniciar Rondín* emite `rondin:solicitado`.
+2. **Sesión:** `RondinEngine` crea `SES-<timestamp>` y la persiste en `localStorage` (`checkin-aguila-sesion-v1`) para sobrevivir al cierre de la PWA. No permite iniciar otra sesión encima de una en curso.
+3. **Punto:** `PuntoUI` abre el primer punto pendiente de la ruta (`abrirPunto` genera `RD-<timestamp>-<idPunto>` y `timestampInicio`).
+4. **Validación:** geocerca GPS (RN-01) o Plan B por código de zona (RN-02), y checklist completo (RN-04).
+5. **Cierre:** `cerrarPunto` agrega `timestampCierre` y escribe el `RegistroRondin` en `outbox_rondines` con estado `pendiente`.
+6. **Hallazgo:** si hubo ítems en *Falla*, se abre la vista Ticket y el siguiente punto queda bloqueado hasta crear el ticket con foto (RN-05).
+7. **Envío:** el Background Sync de I3 despacha ambos stores; el tablero refleja el cumplimiento.
+
+| Evento | Emisor | Detalle | Consumidores |
+| --- | --- | --- | --- |
+| `catalogos:listos` | `AppUI` | `{rutas, puntos, inspectores}` | `RondinEngine`, `PuntoUI`, `TicketUI`, `TableroUI` |
+| `vista:cambiada` | `AppUI` | `{vista}` | `RondinEngine`, `PuntoUI`, `TicketUI`, `TableroUI` |
+| `rondin:solicitado` | `AppUI` | `{idRuta, idInspector, nombreRuta, nombreInspector}` | `RondinEngine` |
+| `rondin:iniciado` | `RondinEngine` | `{sesion}` | `PuntoUI` |
+| `rondin:punto-cerrado` | `RondinEngine` | `{registro}` | `RondinEngine`, `TableroUI` |
+| `rondin:descartado` | `RondinEngine` | `{}` | `PuntoUI` |
+| `rondin:actualizado` / `rondin:rechazado` | `RondinEngine` | `{sesion}` / `{error}` | — (diagnóstico) |
+| `punto:registrado` | `PuntoUI` | `{registro}` | `TicketUI` |
+| `punto:abierto` / `punto:geocerca` / `punto:omitido` | `PuntoUI` | `{punto, folioRondin}` / `{resultado}` / `{registro}` | — (diagnóstico) |
+| `ticket:creado` | `TicketUI` | `{ticket}` | `PuntoUI`, `TableroUI` |
+| `evidencia:capturada` | `SyncUI` (I3) | `{blob, dataUrl, ancho, alto, bytes, calidad}` | `TicketUI` |
+| `outbox:actualizado` | `SyncUI` (I3) | mensaje del SW | `RondinEngine`, `TicketUI`, `TableroUI` |
+
+### 4.3 Motor de geocercas (Haversine)
+
+La distancia entre el dispositivo y el punto de control se calcula sobre la esfera terrestre (`R = 6 371 000 m`), con latitudes φ y longitudes λ en radianes:
+
+```text
+a = sin²(Δφ / 2) + cos(φ1) · cos(φ2) · sin²(Δλ / 2)
+c = 2 · atan2(√a, √(1 − a))
+d = R · c
+```
+
+```js
+GeocercaHelper.haversine(18.849279, -99.201392, 18.849519, -99.201304); // ≈ 28.2 m  (P-01 → P-02)
+GeocercaHelper.haversine(18.849279, -99.201392, 18.851019, -99.201304); // ≈ 193.7 m (P-01 → P-03)
+```
+
+Con el radio de 50 m del catálogo, el primer caso queda **dentro** de la geocerca y el segundo **143.7 m fuera**. Se usa Haversine y no la distancia euclidiana porque los grados de longitud se acortan con la latitud; a escala de un campus el error es pequeño, pero Haversine es exacto para cualquier distancia y cuesta lo mismo.
+
+La calidad de la señal reutiliza los umbrales de `GeoHelper.evaluarCalidadSenal` (I3):
+
+| `coords.accuracy` | Calidad | Efecto en la geocerca |
+| --- | --- | --- |
+| ≤ 40 m | `valida` | Se compara contra el radio; si está fuera, **bloquea** (RN-01). |
+| 41–100 m | `baja` | Nunca bloquea: registra con advertencia de la distancia calculada. |
+| > 100 m, `TIMEOUT` o sin coordenadas | `invalida` | Activa el Plan B (RN-02). |
+
+`validarGeocerca(punto, ubicacion)` devuelve siempre el mismo objeto (`ok`, `codigo`, `mensaje`, `requierePlanB`, `bloqueado`, `distanciaMetros`, `radioMetros`, `excedidoMetros`, `precisionMetros`, `calidad`, `metodoValidacion`, `advertencia`):
+
+| `codigo` | Cuándo | Resultado |
+| --- | --- | --- |
+| `OK` | Dentro del radio, o precisión baja (con `advertencia`) | `ok: true`, `metodoValidacion: "gps_geocerca"` |
+| `FUERA_DE_RADIO` | Precisión válida y distancia > radio | `bloqueado: true`, indica los metros excedidos |
+| `PRECISION_INVALIDA` | Precisión > 100 m | `requierePlanB: true` |
+| `SIN_UBICACION` | Coordenadas ausentes o no numéricas | `requierePlanB: true` |
+| `SIN_GPS` | Punto con `esInteriorSinGPS: true` | `requierePlanB: true`, sin encender el GPS |
+| `SIN_PUNTO` | No hay punto seleccionado | `requierePlanB: true` |
+
+`validarCodigoInterior(punto, codigo)` resuelve el Plan B comparando contra `codigoZona` sin distinguir mayúsculas y recortando espacios: `OK` (`metodoValidacion: "codigo_interior"`), `CODIGO_VACIO`, `CODIGO_INCORRECTO`, `SIN_CODIGO` o `SIN_PUNTO`. Si el catálogo no trae `radioGeocercaMetros`, se usa 50 m.
+
+### 4.4 Reglas de negocio RN-01 a RN-07
+
+| Regla | Comportamiento implementado | Dónde |
+| --- | --- | --- |
+| **RN-01** Proximidad por geocerca | Se bloquea el registro **solo** si la precisión es válida (≤ 40 m) **y** la distancia supera `radioGeocercaMetros`; el mensaje indica cuántos metros faltan. Con precisión 41–100 m no se bloquea, pero se muestra la advertencia. | `geocerca-helper.js`, `punto-ui.js` |
+| **RN-02** Plan B en interiores | Los puntos `esInteriorSinGPS: true` abren directamente el Plan B **sin encender el GPS**. En exteriores, el Plan B aparece ante `TIMEOUT`, permiso denegado o precisión > 100 m. Se exige capturar el `codigoZona` rotulado en el muro. | `geocerca-helper.js`, `punto-ui.js` |
+| **RN-03** Secuencia de la ruta | Un punto solo se abre si todos los anteriores están registrados u omitidos. Omitir exige motivo (*Acceso bloqueado / Área restringida*, *Condiciones de seguridad*, *Punto inaccesible temporalmente*) y detalle opcional; se guarda con `omitido: true` y `justificacion`. Errores: `SECUENCIA`, `PUNTO_YA_REGISTRADO`, `PUNTO_YA_OMITIDO`, `PUNTO_DESCONOCIDO`. El avance se deriva de IndexedDB, no de memoria. | `rondin-engine.js`, `punto-ui.js` |
+| **RN-04** Checklist obligatorio | Cada ítem tiene tres opciones (`ok`, `falla`, `no-aplica`); *Registrar punto* permanece deshabilitado hasta responderlos todos y tener la geocerca validada. | `punto-ui.js` |
+| **RN-05** Ticket y foto ante hallazgos | Un punto con al menos una *Falla* abre la vista Ticket y **bloquea el siguiente punto** hasta crear el ticket. Se crea 1 ticket por punto registrado (enlazado por `folioRondinOrigen`), con las fallas agrupadas en `descripcionFalla`, prioridad `baja` / `media` (por defecto) / `critica` y **foto obligatoria** antes de habilitar *Crear ticket*. Una doble verificación contra IndexedDB evita duplicados (`TICKET_YA_EXISTE`). | `ticket-ui.js`, `punto-ui.js` |
+| **RN-06** Compresión de evidencias | La foto (cámara o archivo) se redimensiona en un `<canvas>` a máx. **800 px** de ancho y JPEG **0.7** (`camera-helper.js`, I3). I4 guarda ese `dataUrl` en `evidenciaFotoBase64` junto con sus metadatos; el `Blob` no se persiste. | `camera-helper.js` (I3), `ticket-ui.js` |
+| **RN-07** Integridad e inmutabilidad | `timestampInicio`, `timestampCierre` y `timestampCreacion` salen de `Date.now()` al abrir, cerrar o crear; no hay campos editables. I2 no expone API para modificar contenido y rechaza cambiar el estado de un registro `sincronizado`. Cerrar dos veces el mismo punto es idempotente (no duplica el folio). | `rondin-engine.js`, `ticket-ui.js`, `db-helper.js` (I2) |
+
+### 4.5 Registros que escribe I4
+
+`RegistroRondin` en `outbox_rondines`:
+
+```js
+{
+  folioRondin: "RD-<timestamp>-P-01", idSesionRondin: "SES-<timestamp>",
+  idRuta, idPunto, idInspector,
+  timestampInicio, timestampCierre,                  // RN-07
+  coordenadas: { latitud, longitud, precisionMetros, timestamp } | null,
+  metodoValidacion: "gps_geocerca" | "codigo_interior" | null,
+  respuestasChecklist: ["ok", "falla", "no-aplica"], // por índice de checklistItems
+  omitido: false, justificacion: "",                 // RN-03
+  estado: "pendiente", fechaCreacion                 // asignados por db-helper (I2)
+}
+```
+
+`TicketMantenimiento` en `ordenes_mantenimiento`:
+
+```js
+{
+  folioTicket: "TK-<timestamp>-P-04", folioRondinOrigen: "RD-…-P-04",
+  idSesionRondin, idRuta, idPunto, idInspector,
+  prioridad: "baja" | "media" | "critica",
+  descripcionFalla: "Cuarto de Máquinas (Sótano) (ZN-CM-04) · 1 falla(s): Ventilación operando · Obs: …",
+  fallas: ["Ventilación operando"],
+  evidenciaFotoBase64: "data:image/jpeg;base64,…",   // RN-06
+  evidenciaMeta: { ancho, alto, bytes, calidad },
+  estatusAtencion: "abierto", timestampCreacion,
+  estado: "pendiente", fechaCreacion                 // asignados por db-helper (I2)
+}
+```
+
+El `estatusSync` del planteamiento corresponde al campo `estado` de I2 (`pendiente` → `sincronizado`), que es el que lee el Background Sync de I3.
+
+### 4.6 Tablero de supervisión
+
+Métricas calculadas por `TableroUI.calcularTablero(datos, periodo, ahora)` (función pura) para el periodo *Hoy* o *Todo el historial local*:
+
+| Indicador | Cálculo |
+| --- | --- |
+| Cumplimiento | Puntos registrados ÷ puntos esperados de todas las sesiones del periodo. |
+| Por turno | Agrupa las rutas por `turno` (matutino, vespertino, nocturno); cada `idSesionRondin` es una ejecución con registrados, omitidos y pendientes. La sesión en curso cuenta aunque aún no tenga registros. |
+| Fallas | Total de respuestas `falla` en los checklists. |
+| Tickets | Abiertos y conteo por prioridad; las 5 alertas `critica` más recientes. |
+| Pendientes de sync | Rondines + tickets con `estado: "pendiente"`. |
+
+Las cifras salen siempre de IndexedDB, por lo que el tablero funciona en Modo Avión. Al abrir la vista o pulsar *Actualizar*, además se consulta la API simulada (`jsonplaceholder.typicode.com`) a través de `networkFirstEvolucionado()` del SW, y el tablero informa el origen de la respuesta:
+
+| Fuente | Cómo se detecta |
+| --- | --- |
+| **Red** | Respuesta 200 con `x-sw-timestamp` reciente (≤ 5 s). |
+| **Caché** | Sin red, el SW devolvió la copia de `checkin-aguila-dynamic-v1`; su `x-sw-timestamp` indica la antigüedad. |
+| **Local** | El SW respondió `{error: true}` (sin red ni copia vigente) o `fetch()` rechazó sin SW: solo IndexedDB. |
+
+Los eventos locales (`rondin:punto-cerrado`, `ticket:creado`, `outbox:actualizado`) solo repintan si el tablero está a la vista y no repiten la consulta a la red.
+
+### 4.7 Estrategia de caché (bloques de I4 en `sw.js`)
+
+| Recurso | Estrategia | Aporte de I4 |
+| --- | --- | --- |
+| App Shell | Cache First, `checkin-aguila-static-v11` | Los 6 módulos de I4 en `APP_SHELL`; la versión sube en el mismo commit que enlaza cada script. |
+| `data/rutas.json`, `puntos.json`, `inspectores.json` | Cache First con TTL 24 h (`x-sw-timestamp`) | Se precachean en `APP_SHELL` para que el **primer** arranque funcione en Modo Avión; `AppUI` además los guarda en `rutas_control` y `checklists_zona` como respaldo. |
+| API simulada (tablero) | Network First, caché dinámica FIFO de 30 y TTL | `TableroUI` la consume y cae a IndexedDB si no hay red ni copia vigente. |
+| `/favicon.ico` | Respuesta con `icons/icon-192.png` precacheado | El repositorio no trae `.ico`; evita el 404 en DevTools. |
+| Resto de peticiones | Cache First → red → `404` vacío | Sin red y sin copia se responde `new Response(null, {status: 404})` en lugar de rechazar la promesa (sin `Uncaught (in promise)`). |
+
+### 4.8 Cambios en archivos compartidos
+
+| Archivo | Dueño | Cambio de I4 |
+| --- | --- | --- |
+| `index.html` | I1 | Navegación de 5 vistas y contenido de `vista-inicio`, `vista-punto`, `vista-ticket`, `vista-outbox` y `vista-tablero`; scripts de los 6 módulos. |
+| `sw.js` | I1 | Módulos y catálogos en `APP_SHELL` (`v5 → v11`), favicon y tolerancia 404. |
+| `css/styles.css` | I1 | Navegación, bandeja de salida, punto de control, ticket y tablero. |
+| `README.md` | Equipo | Estructura del proyecto, estado de la integración (3.10) y esta sección. |
+| `js/app.js`, `js/db-helper.js`, `js/geo-helper.js`, `js/camera-helper.js`, `js/sync-ui.js`, `manifest.json`, `data/*` | I1–I3 | **Sin cambios.** |
+
+Todos los bloques agregados están delimitados con `Integrante 4: inicio / fin` (`<!-- -->` en HTML, `/* */` en CSS y `//` en JS).
+
+### 4.9 Datos para la demostración
+
+| Punto | Nombre | Código de zona (Plan B) | Tipo |
+| --- | --- | --- | --- |
+| P-01 | Acceso Principal | `ZN-ACC-01` | Exterior, radio 50 m |
+| P-02 | Fachada Edificio A | `ZN-EDA-02` | Exterior, radio 50 m |
+| P-03 | Estacionamiento Norte | `ZN-EST-03` | Exterior, radio 50 m |
+| P-04 | Cuarto de Máquinas (Sótano) | `ZN-CM-04` | Interior sin GPS |
+
+Rutas: **R-01** matutino (P-01 → P-04, tolerancia 15 min) y **R-02** nocturno (P-03 → P-04, tolerancia 20 min).
+
+Recorrido sugerido: R-01 → P-01 por GPS (o Plan B), P-02 con *No pude acceder* (RN-03), P-03 con una *Falla* → ticket con foto y prioridad crítica (RN-05/06), P-04 por código de zona (RN-02) → Outbox → Tablero. Entre pruebas: DevTools → Application → desregistrar el Service Worker y borrar las cachés.
+
+<!-- Integrante 4: fin — documentación de la lógica de negocio -->
