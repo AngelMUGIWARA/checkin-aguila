@@ -173,6 +173,9 @@
           </div>
 
           <p id="punto-bloqueo" class="punto-aviso" hidden></p>
+          <button id="btn-ir-ticket" class="btn btn-primario" type="button" hidden>
+            Ir a crear el ticket
+          </button>
         </div>
         <!-- Integrante 4: fin — punto de control -->
 
@@ -198,6 +201,42 @@
       <section id="vista-ticket" class="vista" hidden>
         <h2>Ticket de Mantenimiento</h2>
 
+        <!-- Integrante 4: inicio — orden de mantenimiento (RN-05) -->
+        <p id="ticket-exito" class="dato-mono" hidden></p>
+
+        <div id="ticket-vacio" class="tarjeta">
+          <span class="etiqueta">Sin hallazgos</span>
+          <p class="texto-secundario">
+            No hay puntos con fallas pendientes de ticket. Cuando marques un ítem como
+            "Falla" en el checklist, aquí se generará la orden de mantenimiento.
+          </p>
+        </div>
+
+        <div id="ticket-trabajo" class="tarjeta" hidden>
+          <span class="etiqueta">Orden de mantenimiento (RN-05)</span>
+          <label for="ticket-punto">Punto con hallazgo</label>
+          <select id="ticket-punto"></select>
+          <p id="ticket-origen" class="dato-mono"></p>
+
+          <p class="etiqueta">Fallas detectadas</p>
+          <ul id="ticket-fallas" class="ticket-fallas"></ul>
+
+          <label for="ticket-prioridad">Prioridad</label>
+          <select id="ticket-prioridad">
+            <option value="baja">Baja</option>
+            <option value="media" selected>Media</option>
+            <option value="critica">Crítica</option>
+          </select>
+
+          <label for="ticket-notas">Observaciones (opcional)</label>
+          <textarea id="ticket-notas" placeholder="Ej. fuga visible bajo el tablero"></textarea>
+
+          <button id="btn-ticket-capturar" class="btn btn-secundario" type="button">
+            Capturar evidencia
+          </button>
+        </div>
+        <!-- Integrante 4: fin — orden de mantenimiento (RN-05) -->
+
         <!-- Integrante 3: inicio — permiso y evidencia fotográfica -->
         <div id="cam-aviso-permiso" class="aviso" hidden>
           <p class="etiqueta">Permiso de cámara</p>
@@ -220,6 +259,23 @@
           <input id="cam-archivo" type="file" accept="image/*" capture="environment" hidden />
         </div>
         <!-- Integrante 3: fin — permiso y evidencia fotográfica -->
+
+        <!-- Integrante 4: inicio — creación del ticket y tickets locales -->
+        <div class="tarjeta">
+          <span class="etiqueta">Evidencia del ticket</span>
+          <p id="ticket-evidencia" class="dato-mono"></p>
+          <button id="btn-ticket-crear" class="btn btn-primario" type="button" disabled>
+            Crear ticket
+          </button>
+          <p id="ticket-hint" class="texto-secundario"></p>
+        </div>
+
+        <div class="tarjeta">
+          <span class="etiqueta">Tickets generados</span>
+          <p id="ticket-lista-vacia" class="texto-secundario">Sin tickets todavía.</p>
+          <ul id="ticket-lista" class="lista-outbox"></ul>
+        </div>
+        <!-- Integrante 4: fin — creación del ticket y tickets locales -->
       </section>
 
       <!-- Vista 4: Bandeja de salida (registros pendientes) -->
@@ -266,6 +322,9 @@
     <!-- Integrante 4: fin -->
     <!-- Integrante 4: inicio — punto de control (geocerca, Plan B, checklist) -->
     <script src="./js/punto-ui.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — orden de mantenimiento con evidencia (RN-05 / RN-06) -->
+    <script src="./js/ticket-ui.js"></script>
     <!-- Integrante 4: fin -->
   </body>
 </html>
