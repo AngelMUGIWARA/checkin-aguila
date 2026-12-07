@@ -87,6 +87,95 @@
         </div>
         <!-- Integrante 4: fin — sesión del rondín -->
 
+        <!-- Integrante 4: inicio — punto de control: geocerca, Plan B y checklist -->
+        <div id="punto-panel" class="tarjeta" hidden>
+          <span class="etiqueta" id="punto-zona"></span>
+          <h3 id="punto-nombre">Cargando punto…</h3>
+          <p id="punto-folio" class="dato-mono"></p>
+          <p id="punto-exito" class="dato-mono" hidden></p>
+
+          <div id="punto-trabajo">
+            <!-- RN-01 / RN-02: validación de la geocerca -->
+            <div class="punto-bloque">
+              <p class="etiqueta">Geocerca</p>
+              <p id="geocerca-estado" class="texto-secundario"></p>
+              <p id="geocerca-detalle" class="dato-mono"></p>
+              <p id="geocerca-aviso" class="punto-aviso" hidden></p>
+              <span id="geocerca-badge" class="badge pendiente" hidden></span>
+              <button id="btn-validar-geocerca" class="btn btn-primario" type="button">
+                Permitir ubicación y validar
+              </button>
+            </div>
+
+            <!-- RN-02: Plan B por código de zona -->
+            <div id="planb-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Plan B — código de zona</p>
+              <p id="planb-ayuda" class="texto-secundario"></p>
+              <label for="planb-codigo">Código rotulado en el muro</label>
+              <input
+                id="planb-codigo"
+                type="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="Ej. ZN-ACC-01"
+              />
+              <button id="btn-planb-verificar" class="btn btn-primario" type="button">
+                Verificar código
+              </button>
+              <p id="planb-estado" class="texto-secundario"></p>
+            </div>
+
+            <!-- RN-04: checklist obligatorio -->
+            <div id="checklist-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Checklist del punto</p>
+              <p id="checklist-contador" class="dato-mono"></p>
+              <div id="checklist-lista"></div>
+            </div>
+
+            <button id="btn-registrar-punto" class="btn btn-primario" type="button" disabled>
+              Registrar punto
+            </button>
+            <p id="registro-hint" class="texto-secundario"></p>
+
+            <!-- RN-03: justificación por acceso bloqueado -->
+            <button id="btn-no-puede-acceder" class="btn btn-secundario" type="button">
+              No pude acceder al punto
+            </button>
+
+            <div id="justificacion-bloque" class="punto-bloque" hidden>
+              <p class="etiqueta">Motivo de omisión (RN-03)</p>
+              <label for="justificacion-motivo">Selecciona el motivo</label>
+              <select id="justificacion-motivo">
+                <option value="Acceso bloqueado / Área restringida">
+                  Acceso bloqueado / Área restringida
+                </option>
+                <option value="Condiciones de seguridad">Condiciones de seguridad</option>
+                <option value="Punto inaccesible temporalmente">
+                  Punto inaccesible temporalmente
+                </option>
+              </select>
+              <label for="justificacion-detalle">Detalle (opcional)</label>
+              <input
+                id="justificacion-detalle"
+                type="text"
+                autocomplete="off"
+                placeholder="Ej. reja cerrada con candado"
+              />
+              <button id="btn-guardar-justificacion" class="btn btn-primario" type="button">
+                Guardar justificación
+              </button>
+              <button id="btn-cancelar-justificacion" class="btn btn-secundario" type="button">
+                Cancelar
+              </button>
+              <p id="justificacion-estado" class="texto-secundario"></p>
+            </div>
+          </div>
+
+          <p id="punto-bloqueo" class="punto-aviso" hidden></p>
+        </div>
+        <!-- Integrante 4: fin — punto de control -->
+
         <!-- Integrante 3: inicio — validación GPS con Pre-Permiso -->
         <div id="gps-aviso-permiso" class="aviso" hidden>
           <p class="etiqueta">Permiso de ubicación</p>
@@ -174,6 +263,9 @@
     <!-- Integrante 4: fin -->
     <!-- Integrante 4: inicio — motor de sesión y bitácora -->
     <script src="./js/rondin-engine.js"></script>
+    <!-- Integrante 4: fin -->
+    <!-- Integrante 4: inicio — punto de control (geocerca, Plan B, checklist) -->
+    <script src="./js/punto-ui.js"></script>
     <!-- Integrante 4: fin -->
   </body>
 </html>

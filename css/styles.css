@@ -465,6 +465,63 @@ textarea {
 }
 /* Integrante 4: fin — sesión del rondín y bandeja de salida */
 
+/* Integrante 4: inicio — punto de control (geocerca, Plan B, checklist) */
+.punto-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-sm);
+  padding-top: var(--espacio-sm);
+  border-top: 1px solid var(--color-borde);
+}
+
+.punto-bloque label {
+  font-size: 0.8125rem;
+  color: var(--color-texto-secundario);
+}
+
+#geocerca-aviso,
+#punto-bloqueo {
+  padding: var(--espacio-sm) var(--espacio-md);
+  border: 1px solid var(--color-alerta-fondo);
+  border-radius: var(--radio-sm);
+  background: var(--color-alerta-fondo);
+  color: var(--color-alerta-texto);
+  font-size: 0.8125rem;
+}
+
+#punto-exito {
+  padding: var(--espacio-sm) var(--espacio-md);
+  border: 1px solid var(--color-ok-fondo);
+  border-radius: var(--radio-sm);
+  background: var(--color-ok-fondo);
+  color: var(--color-ok-texto);
+  font-size: 0.8125rem;
+}
+
+.checklist-fila {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-xs);
+  padding: var(--espacio-sm) 0;
+  border-bottom: 1px solid var(--color-borde);
+}
+
+.checklist-fila:last-child {
+  border-bottom: none;
+}
+
+.checklist-texto {
+  font-size: 0.875rem;
+  color: var(--color-texto);
+}
+
+#registro-hint:empty,
+#justificacion-estado:empty,
+#planb-estado:empty {
+  display: none;
+}
+/* Integrante 4: fin — punto de control */
+
 /* Integrante 3: sensores y sincronización */
 #cam-preview {
   width: 100%;
